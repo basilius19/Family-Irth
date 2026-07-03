@@ -396,4 +396,26 @@
     <string name="heir_uterine_brother">الأخ لأم</string>
     <string name="heir_uterine_sister">الأخت لأم</string>
     <string name="heir_distant_relative">ذوو الأرحام</string>
+    <string name="comments">تعليقات</string>
+    <string name="mahjub_by_son">محجوب بالابن</string>
+    <string name="mahjub_by_father">محجوب بالأب</string>
+    <string name="mahjub_by_male_descendant">محجوب بفرع وارث ذكر</string>
+    <string name="mahjub_by_full_brother">محجوب بالأخ الشقيق</string>
+    <string name="mahjub_by_stronger_heir">محجوب بوارث أقوى</string>
+    <string name="mahjub_by_descendants">محجوب بالفروع</string>
+    <string name="mahjub_by_ascendants_descendants">محجوب بالأصول أو الفروع</string>
+    <string name="mahjub_by_exclusion_rules">محجوب بقواعد الحجب</string>
+    <string name="husband_with_children">الربع لوجود فرع وارث</string>
+    <string name="husband_no_children">النصف لعدم وجود فرع وارث</string>
+    <string name="wife_with_children">الثمن لوجود فرع وارث</string>
+    <string name="wife_no_children">الربع لعدم وجود فرع وارث</string>
+    <string name="father_with_son">السدس لوجود ابن</string>
+    <string name="father_with_daughter">السدس + الباقي لوجود بنت وعدم وجود ابن</string>
+    <string name="father_asabah">الباقي لعدم وجود فرع وارث</string>
+    <string name="mother_1_6">السدس لوجود فرع وارث أو جمع من الإخوة</string>
+    <string name="mother_1_3">الثلث لعدم وجود فرع وارث أو جمع من الإخوة</string>
+    <string name="son_asabah">عصبة بالنفس</string>
+    <string name="daughter_with_son">عصبة بالغير مع الابن (للذكر مثل حظ الأنثيين)</string>
+    <string name="daughters_2_3">الثلثان لوجود أكثر من بنت وعدم وجود ابن</string>
+    <string name="daughter_1_2">النصف لكونها منفردة وعدم وجود ابن</string>
 </resources>

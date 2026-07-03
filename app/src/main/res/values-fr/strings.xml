@@ -402,6 +402,7 @@
     <string name="awl">Awl</string>
     <string name="radd">Radd</string>
     <string name="tashih">Tashih</string>
+    <string name="ratio_2_1">2 parts pour l\'homme, 1 part pour la femme</string>
     <string name="base_share">Base (Asl al-Mas\'alah) : %d</string>
     <string name="share_value">%d / %d parts</string>
     <string name="heir_husband">Époux</string>
@@ -417,4 +418,26 @@
     <string name="heir_uterine_brother">Frère utérin</string>
     <string name="heir_uterine_sister">Sœur utérine</string>
     <string name="heir_distant_relative">Parent éloigné</string>
+    <string name="comments">Commentaires</string>
+    <string name="mahjub_by_son">Exclu par le fils</string>
+    <string name="mahjub_by_father">Exclu par le père</string>
+    <string name="mahjub_by_male_descendant">Exclu par un descendant mâle</string>
+    <string name="mahjub_by_full_brother">Exclu par le frère germain</string>
+    <string name="mahjub_by_stronger_heir">Exclu par un héritier plus fort</string>
+    <string name="mahjub_by_descendants">Exclu par les descendants</string>
+    <string name="mahjub_by_ascendants_descendants">Exclu par les ascendants ou descendants</string>
+    <string name="mahjub_by_exclusion_rules">Exclu par les règles de succession</string>
+    <string name="husband_with_children">1/4 car il y a des enfants</string>
+    <string name="husband_no_children">1/2 car il n\'y a pas d\'enfants</string>
+    <string name="wife_with_children">1/8 car il y a des enfants</string>
+    <string name="wife_no_children">1/4 car il n\'y a pas d\'enfants</string>
+    <string name="father_with_son">1/6 car il y a un fils</string>
+    <string name="father_with_daughter">1/6 + Reste car il y a une fille mais pas de fils</string>
+    <string name="father_asabah">Reste car il n\'y a pas d\'enfants</string>
+    <string name="mother_1_6">1/6 car il y a des enfants ou plusieurs frères/sœurs</string>
+    <string name="mother_1_3">1/3 car il n\'y a pas d\'enfants et au plus un frère/sœur</string>
+    <string name="son_asabah">Héritier résiduaire (\'Asabah)</string>
+    <string name="daughter_with_son">Résiduaire avec le fils (2:1)</string>
+    <string name="daughters_2_3">2/3 car il y a plusieurs filles et pas de fils</string>
+    <string name="daughter_1_2">1/2 car elle est fille unique et pas de fils</string>
 </resources>

@@ -5,7 +5,10 @@ import android.graphics.Typeface
 import android.os.Bundle
 import android.text.Editable
 import android.text.InputType
+import android.text.SpannableString
+import android.text.Spanned
 import android.text.TextWatcher
+import android.text.style.StrikethroughSpan
 import android.view.Gravity
 import android.view.LayoutInflater
 import android.view.View
@@ -39,6 +42,7 @@ class InheritanceFragment : BaseFragment() {
     private fun createContent(view: View) {
         val table = view.findViewById<TableLayout>(R.id.inheritance_table) ?: return
         table.removeAllViews()
+        table.setBackgroundResource(R.drawable.table_frame)
 
         val person = Memory.getLeaderObject() as? Person ?: return
         val calculator = InheritanceCalculator(Global.gc)
@@ -58,7 +62,7 @@ class InheritanceFragment : BaseFragment() {
         
         if (!simplified) {
             addTextToRow(headerRow, getString(R.string.share), true)
-            result.steps.forEach { step ->
+            result.steps.forEachIndexed { i, step ->
                 val stepName = when (step.type) {
                     InheritanceCalculator.StepType.ASL -> getString(R.string.masalah)
                     InheritanceCalculator.StepType.AWL -> getString(R.string.awl)
@@ -66,18 +70,38 @@ class InheritanceFragment : BaseFragment() {
                     InheritanceCalculator.StepType.ASABAH -> getString(R.string.tashih)
                     InheritanceCalculator.StepType.TASHIH -> getString(R.string.tashih)
                 }
-                addTextToRow(headerRow, "$stepName\n(${step.base})", true)
+                
+                var headerText: CharSequence = "$stepName\n"
+                val nextStep = if (i + 1 < result.steps.size) result.steps[i+1] else null
+                
+                if (step.originalBase > 0L) {
+                    val span = SpannableString(step.originalBase.toString())
+                    span.setSpan(StrikethroughSpan(), 0, span.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+                    headerText = android.text.TextUtils.concat(headerText, "(", span, " ", step.base.toString(), ")")
+                } else if (nextStep != null && nextStep.multiplier > 1) {
+                    headerText = android.text.TextUtils.concat(headerText, "(${step.base} × ${nextStep.multiplier})")
+                } else {
+                    headerText = android.text.TextUtils.concat(headerText, "(${step.base})")
+                }
+                
+                addTextToRow(headerRow, headerText, true)
             }
         }
         
         addTextToRow(headerRow, "Final\n(%)", true)
         
         // Estate Amount Input Header
+        val amountHeaderContainer = android.widget.LinearLayout(context)
+        amountHeaderContainer.orientation = android.widget.LinearLayout.HORIZONTAL
+        amountHeaderContainer.gravity = Gravity.CENTER
+        amountHeaderContainer.setBackgroundResource(R.drawable.table_cell_border)
+        
         val amountHeader = EditText(context)
         amountHeader.setText(String.format(Locale.US, "%.0f", estateAmount))
         amountHeader.inputType = InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_FLAG_DECIMAL
         amountHeader.gravity = Gravity.CENTER
         amountHeader.setTypeface(null, Typeface.BOLD)
+        amountHeader.background = null
         amountHeader.addTextChangedListener(object : TextWatcher {
             override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
             override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {}
@@ -86,7 +110,16 @@ class InheritanceFragment : BaseFragment() {
                 updateAmounts(table)
             }
         })
-        headerRow.addView(amountHeader)
+        amountHeaderContainer.addView(amountHeader)
+        
+        val euroLabel = TextView(context)
+        euroLabel.text = " €"
+        euroLabel.setTypeface(null, Typeface.BOLD)
+        amountHeaderContainer.addView(euroLabel)
+        
+        headerRow.addView(amountHeaderContainer)
+        
+        addTextToRow(headerRow, getString(R.string.comments), true)
         
         table.addView(headerRow)
 
@@ -94,7 +127,7 @@ class InheritanceFragment : BaseFragment() {
         result.heirs.forEach { heirShare ->
             val row = TableRow(context)
             
-            // Group visual
+            // Group visual colors
             if (heirShare.groupId != -1) {
                 val groupColors = arrayOf("#F9F9F9", "#F2F2F2", "#EBEBEB")
                 row.setBackgroundColor(Color.parseColor(groupColors[heirShare.groupId % groupColors.size]))
@@ -119,6 +152,11 @@ class InheritanceFragment : BaseFragment() {
             val heirName = "${U.properName(heirShare.person)}\n(${getString(roleResId)})"
             addTextToRow(row, heirName)
 
+            val groupHeirs = result.heirs.filter { it.groupId == heirShare.groupId && it.groupId != -1 }
+            val isMiddleInGroup = groupHeirs.indexOf(heirShare) == groupHeirs.size / 2
+            val isFirstInGroup = groupHeirs.indexOf(heirShare) == 0
+            val isLastInGroup = groupHeirs.indexOf(heirShare) == groupHeirs.size - 1
+
             if (!simplified) {
                 // Share label
                 var label = heirShare.label
@@ -126,12 +164,32 @@ class InheritanceFragment : BaseFragment() {
                 if (label.contains("Residue") || label.contains("Reste")) {
                     label = label.replace("Residue", getString(R.string.residue)).replace("Reste", getString(R.string.residue))
                 }
-                addTextToRow(row, label)
+                if (label.contains("(2:1)")) {
+                    label = label.replace("(2:1)", "\n(${getString(R.string.ratio_2_1)})")
+                }
+                
+                if (heirShare.groupId == -1) {
+                    addTextToRow(row, label)
+                } else {
+                    addTextToRow(row, if (isMiddleInGroup) label else "", borderType = if (isFirstInGroup) 1 else if (isLastInGroup) 2 else 3)
+                }
 
                 // Steps
                 result.steps.forEach { step ->
-                    val part = step.heirParts[heirShare.person] ?: 0L
-                    addTextToRow(row, if (part > 0) part.toString() else "-")
+                    if (step.type != InheritanceCalculator.StepType.TASHIH) {
+                        if (heirShare.groupId == -1) {
+                            val part = step.heirParts[heirShare.person] ?: 0L
+                            addTextToRow(row, if (part > 0) part.toString() else "-")
+                        } else {
+                            val part = step.heirParts[heirShare.person] ?: 0L
+                            val totalGroupPart = part * groupHeirCount(result.heirs, heirShare.groupId)
+                            addTextToRow(row, if (isMiddleInGroup && totalGroupPart > 0) totalGroupPart.toString() else if (isMiddleInGroup) "-" else "", borderType = if (isFirstInGroup) 1 else if (isLastInGroup) 2 else 3)
+                        }
+                    } else {
+                        // Tashih is always per individual
+                        val part = step.heirParts[heirShare.person] ?: 0L
+                        addTextToRow(row, if (part > 0) part.toString() else "-")
+                    }
                 }
             }
 
@@ -140,30 +198,47 @@ class InheritanceFragment : BaseFragment() {
             addTextToRow(row, percent)
 
             // Final Amount
-            val amountText = TextView(context)
-            amountText.tag = heirShare
-            amountText.gravity = Gravity.CENTER
-            amountText.setPadding(20, 20, 20, 20)
-            row.addView(amountText)
+            val value = (heirShare.finalPart.toDouble() / heirShare.finalBase) * estateAmount
+            val amountTextStr = String.format(Locale.getDefault(), "%.2f €", value)
+            val amountTv = addTextToRowReturnView(row, amountTextStr)
+            amountTv.tag = heirShare
+
+            // Explanation
+            val explanationKey = if (heirShare.explanation.isNotEmpty()) heirShare.explanation else ""
+            val explanationText = if (explanationKey.isNotEmpty()) {
+                val resId = resources.getIdentifier(explanationKey, "string", context?.packageName)
+                if (resId != 0) getString(resId) else explanationKey
+            } else ""
+            addTextToRow(row, explanationText)
 
             table.addView(row)
         }
-        updateAmounts(table)
+    }
+
+    private fun groupHeirCount(heirs: List<InheritanceCalculator.HeirShare>, groupId: Int): Int {
+        if (groupId == -1) return 1
+        return heirs.count { it.groupId == groupId }
     }
 
     private fun updateAmounts(table: TableLayout) {
         for (i in 1 until table.childCount) {
             val row = table.getChildAt(i) as? TableRow ?: continue
-            val amountText = row.getChildAt(row.childCount - 1) as? TextView
-            val heirShare = amountText?.tag as? InheritanceCalculator.HeirShare
-            if (heirShare != null) {
-                val value = (heirShare.finalPart.toDouble() / heirShare.finalBase) * estateAmount
-                amountText.text = String.format(Locale.getDefault(), "%.2f €", value)
+            for (j in 0 until row.childCount) {
+                val view = row.getChildAt(j) as? TextView
+                val heirShare = view?.tag as? InheritanceCalculator.HeirShare
+                if (heirShare != null) {
+                    val value = (heirShare.finalPart.toDouble() / heirShare.finalBase) * estateAmount
+                    view.text = String.format(Locale.getDefault(), "%.2f €", value)
+                }
             }
         }
     }
 
-    private fun addTextToRow(row: TableRow, text: String, isHeader: Boolean = false) {
+    private fun addTextToRow(row: TableRow, text: CharSequence, isHeader: Boolean = false, borderType: Int = 0) {
+        addTextToRowReturnView(row, text, isHeader, borderType)
+    }
+
+    private fun addTextToRowReturnView(row: TableRow, text: CharSequence, isHeader: Boolean = false, borderType: Int = 0): TextView {
         val tv = TextView(context)
         tv.text = text
         tv.setPadding(20, 20, 20, 20)
@@ -171,6 +246,18 @@ class InheritanceFragment : BaseFragment() {
         if (isHeader) {
             tv.setTypeface(null, Typeface.BOLD)
         }
+        
+        val params = TableRow.LayoutParams(TableRow.LayoutParams.WRAP_CONTENT, TableRow.LayoutParams.MATCH_PARENT)
+        tv.layoutParams = params
+        
+        when (borderType) {
+            0 -> tv.setBackgroundResource(R.drawable.table_cell_border)
+            1 -> tv.setBackgroundResource(R.drawable.table_cell_border_top)
+            2 -> tv.setBackgroundResource(R.drawable.table_cell_border_bottom)
+            3 -> tv.setBackgroundResource(R.drawable.table_cell_border_middle)
+        }
+
         row.addView(tv)
+        return tv
     }
 }
