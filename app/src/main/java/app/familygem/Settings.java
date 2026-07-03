@@ -56,6 +56,7 @@ public class Settings {
      * Displays or hides all advanced tools.
      */
     public boolean expert;
+    public boolean inheritanceSimplified;
     public boolean shareAgreement;
     public boolean premium;
     public DiagramSettings diagram;

@@ -7,53 +7,39 @@ import android.view.Menu
 import android.view.MenuInflater
 import android.view.MenuItem
 import android.view.View
-import android.view.ViewGroup
 import android.widget.Button
 import android.widget.ImageView
 import android.widget.TextView
-import android.widget.Toast
 import androidx.activity.OnBackPressedCallback
 import androidx.activity.SystemBarStyle
 import androidx.activity.enableEdgeToEdge
 import androidx.appcompat.app.ActionBarDrawerToggle
 import androidx.appcompat.app.AppCompatActivity
-import androidx.appcompat.widget.PopupMenu
 import androidx.core.view.GravityCompat
 import androidx.core.view.MenuProvider
-import androidx.core.view.updateLayoutParams
 import androidx.fragment.app.FragmentManager
-import androidx.lifecycle.lifecycleScope
 import app.familygem.Global
 import app.familygem.R
-import app.familygem.TreesActivity
 import app.familygem.U
-import app.familygem.constant.Choice
 import app.familygem.constant.Extra
 import app.familygem.constant.Image
 import app.familygem.databinding.MainActivityBinding
 import app.familygem.detail.MediaActivity
 import app.familygem.util.FileUtil.showImage
-import app.familygem.util.InsetsUtil
 import app.familygem.util.TreeUtil
 import app.familygem.visitor.FindStack
 import app.familygem.visitor.MediaList
 import app.familygem.visitor.NoteList
 import com.google.android.material.navigation.NavigationView
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.GlobalScope
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 
-/**
- * Layout containing the main menu and displaying fragments.
- */
 class MainActivity : AppCompatActivity(), NavigationView.OnNavigationItemSelectedListener {
 
-    private lateinit var binding: MainActivityBinding
+    lateinit var binding: MainActivityBinding
     lateinit var manager: FragmentManager
-    private var _frontFragment: BaseFragment? = null // The fragment visible on the main view
-    val frontFragment
-        get() = _frontFragment ?: manager.findFragmentById(R.id.main_fragment) as BaseFragment
+    private var _frontFragment: BaseFragment? = null
+    val frontFragment: BaseFragment
+        get() = _frontFragment!!
+
     private val menuIds: List<Int> = listOf(
         R.id.menu_diagram, R.id.menu_persons, R.id.menu_families, R.id.menu_media, R.id.menu_notes,
         R.id.menu_sources, R.id.menu_repositories, R.id.menu_submitters, R.id.menu_settings
@@ -65,50 +51,25 @@ class MainActivity : AppCompatActivity(), NavigationView.OnNavigationItemSelecte
     )
 
     override fun onCreate(savedInstanceState: Bundle?) {
+        enableEdgeToEdge(
+            statusBarStyle = SystemBarStyle.dark(Color.TRANSPARENT),
+            navigationBarStyle = SystemBarStyle.light(Color.TRANSPARENT, Color.TRANSPARENT)
+        )
         super.onCreate(savedInstanceState)
-        enableEdgeToEdge(SystemBarStyle.dark(Color.TRANSPARENT))
         binding = MainActivityBinding.inflate(layoutInflater)
-        manager = supportFragmentManager
         setContentView(binding.root)
-        InsetsUtil(binding.root) {
-            binding.mainToolbar.updateLayoutParams<ViewGroup.MarginLayoutParams> {
-                leftMargin = it.left; topMargin = it.top; rightMargin = it.right
-            }
-            frontFragment.interfacer?.invoke(it)
-        }
-        setSupportActionBar(binding.mainToolbar)
+        manager = supportFragmentManager
+
         val toggle = ActionBarDrawerToggle(this, binding.mainLayout, binding.mainToolbar, R.string.drawer_open, R.string.drawer_close)
         binding.mainLayout.addDrawerListener(toggle)
         toggle.syncState()
         binding.mainMenu.setNavigationItemSelectedListener(this)
-        furnishMenu()
-        if (savedInstanceState == null) { // Loads only the first time, not rotating the screen
-            val fragment: BaseFragment = if (intent.getBooleanExtra(Choice.PERSON, false)) PersonsFragment()
-            else if (intent.getBooleanExtra(Choice.MEDIA, false)) GalleryFragment()
-            else if (intent.getBooleanExtra(Choice.NOTE, false)) NotesFragment()
-            else if (intent.getBooleanExtra(Choice.SOURCE, false)) SourcesFragment()
-            else if (intent.getBooleanExtra(Choice.REPOSITORY, false)) RepositoriesFragment()
-            else DiagramFragment() // Regular opening
-            showFragment(fragment)
-        }
-        binding.mainMenu.getHeaderView(0).findViewById<View>(R.id.menuHeader_trees).setOnClickListener {
-            binding.mainLayout.closeDrawer(GravityCompat.START)
-            startActivity(Intent(this@MainActivity, TreesActivity::class.java))
-        }
-
-        // Hides some menu items for non-expert users
-        if (!Global.settings.expert) {
-            val menu = binding.mainMenu.menu
-            menu.findItem(R.id.menu_sources).isVisible = false
-            menu.findItem(R.id.menu_repositories).isVisible = false
-            menu.findItem(R.id.menu_submitters).isVisible = false
-        }
 
         addMenuProvider(object : MenuProvider {
             override fun onCreateMenu(menu: Menu, inflater: MenuInflater) {
                 binding.mainToolbar.apply {
                     visibility = if (frontFragment is DiagramFragment) View.GONE else View.VISIBLE
-                    post { // Because sometimes onCreateMenu() is called before the fragment creation
+                    post {
                         menu.clear()
                         if (Global.gc != null) frontFragment.updateToolbar(supportActionBar!!, menu, inflater)
                     }
@@ -116,6 +77,12 @@ class MainActivity : AppCompatActivity(), NavigationView.OnNavigationItemSelecte
             }
 
             override fun onMenuItemSelected(menuItem: MenuItem): Boolean {
+                if (menuItem.itemId == R.id.menu_inheritance_settings) {
+                    app.familyirth.ui.InheritanceUtil.showSettingsDialog(this@MainActivity) {
+                        refreshInterface()
+                    }
+                    return true
+                }
                 frontFragment.selectItem(menuItem.itemId)
                 return true
             }
@@ -126,92 +93,83 @@ class MainActivity : AppCompatActivity(), NavigationView.OnNavigationItemSelecte
                 if (binding.mainLayout.isDrawerOpen(GravityCompat.START)) {
                     binding.mainLayout.closeDrawer(GravityCompat.START)
                 } else {
-                    if (manager.fragments.size <= 1) {
-                        finish() // Goes back to TreesActivity
+                    if (frontFragment is DiagramFragment) {
+                        finish()
                     } else {
-                        // Removes the last visible fragment from the backstack (and TreeSettingsFragment also)
-                        var last = true
-                        for (fragment in manager.fragments.asReversed()) {
-                            if (last || fragment is TreeSettingsFragment) {
-                                do {
-                                    manager.popBackStackImmediate()
-                                } while (fragment.isVisible)
-                                last = false
-                            } else {
-                                _frontFragment = fragment as BaseFragment
-                                break
-                            }
+                        if (manager.backStackEntryCount > 0) {
+                            manager.popBackStack()
+                        } else {
+                            showFragment(DiagramFragment())
                         }
-                        refreshToolbar()
-                        selectMenuItem()
-                        frontFragment.onResume() // In case there was editing
                     }
                 }
             }
         })
+
+        if (savedInstanceState == null) {
+            showFragment(DiagramFragment())
+        }
     }
 
     override fun onNavigationItemSelected(item: MenuItem): Boolean {
-        // If we click Diagram and diagram is already displayed, shows the root person, possibly asking about multiple parents
-        if (item.itemId == R.id.menu_diagram && isCurrentFragment(DiagramFragment::class.java)) {
+        if (item.itemId == R.id.menu_inheritance_settings) {
+            app.familyirth.ui.InheritanceUtil.showSettingsDialog(this) {
+                refreshInterface()
+            }
+        } else if (item.itemId == R.id.menu_diagram && isCurrentFragment(DiagramFragment::class.java)) {
             Global.indi = Global.settings.currentTree.root
             val openDiagram = Runnable { U.whichParentsToShow(this, Global.gc.getPerson(Global.indi), 1) }
             if (TreeUtil.isGlobalGedcomOk(openDiagram)) openDiagram.run()
         } else {
-            val fragmentClass = fragments[menuIds.indexOf(item.itemId)]
-            val existingFragment = manager.findFragmentByTag(fragmentClass.simpleName) as BaseFragment?
-            if (existingFragment != null) { // Recycles a fragment already existing in the back stack
-                manager.beginTransaction().remove(existingFragment).commit()
-                showFragment(existingFragment)
-            } else {
-                val fragment = fragmentClass.getDeclaredConstructor().newInstance() as BaseFragment
-                showFragment(fragment)
+            val index = menuIds.indexOf(item.itemId)
+            if (index != -1) {
+                val fragmentClass = fragments[index]
+                val existingFragment = manager.findFragmentByTag(fragmentClass.simpleName) as BaseFragment?
+                if (existingFragment != null) {
+                    manager.beginTransaction().remove(existingFragment).commit()
+                    showFragment(existingFragment)
+                } else {
+                    val fragment = fragmentClass.getDeclaredConstructor().newInstance() as BaseFragment
+                    showFragment(fragment)
+                }
             }
         }
         binding.mainLayout.closeDrawer(GravityCompat.START)
         return true
     }
 
-    /**
-     * Receives a class like 'DiagramFragment.class' and says whether it is the fragment currently visible.
-     */
-    private fun isCurrentFragment(aClass: Class<*>): Boolean {
-        return aClass.isInstance(manager.findFragmentById(R.id.main_fragment))
+    private fun isCurrentFragment(fragmentClass: Class<*>): Boolean {
+        return frontFragment.javaClass == fragmentClass
     }
 
-    /**
-     * Displays a fragment in the main view.
-     */
     fun showFragment(fragment: BaseFragment) {
-        manager.beginTransaction().add(R.id.main_fragment, fragment, fragment.javaClass.simpleName).addToBackStack(null).commit()
+        manager.beginTransaction()
+            .replace(R.id.main_fragment, fragment, fragment.javaClass.simpleName)
+            .addToBackStack(null)
+            .commit()
         _frontFragment = fragment
-        refreshToolbar()
-        selectMenuItem()
+        post {
+            refreshToolbar()
+            selectMenuItem()
+        }
     }
 
-    /**
-     * Highlights one item of the main menu.
-     */
     private fun selectMenuItem() {
-        val fragmentPosition = fragments.indexOf(frontFragment.javaClass)
-        binding.mainMenu.setCheckedItem(menuIds[fragmentPosition])
+        val index = fragments.indexOf(frontFragment.javaClass)
+        if (index != -1) {
+            binding.mainMenu.setCheckedItem(menuIds[index])
+        }
     }
 
     private fun refreshToolbar() {
-        invalidateMenu()
+        invalidateOptionsMenu()
     }
 
-    /**
-     * Updates both toolbar and main menu.
-     */
     fun refreshInterface() {
-        if (!frontFragment.isSearching()) refreshToolbar()
         furnishMenu()
+        frontFragment.showContent()
     }
 
-    /**
-     * Updates title, random image, 'Save' button in menu header, and menu items count.
-     */
     fun furnishMenu() {
         val menuHeader = binding.mainMenu.getHeaderView(0)
         val imageView = menuHeader.findViewById<ImageView>(R.id.menuHeader_image)
@@ -223,88 +181,51 @@ class MainActivity : AppCompatActivity(), NavigationView.OnNavigationItemSelecte
             Global.gc.accept(mediaList)
             mediaList.getRandomPreviewMedia()?.let { media ->
                 showImage(media, imageView, Image.DARK)
-                // TODO Visible and clickable only if not Type.PLACEHOLDER nor Type.DOCUMENT
                 imageView.visibility = ImageView.VISIBLE
                 imageView.setOnClickListener {
                     FindStack(Global.gc, media, true)
                     val intent = Intent(this, MediaActivity::class.java)
-                    if (media.id == null) intent.putExtra(Extra.ALONE, true) // Simple Media always display cabinet
                     startActivity(intent)
                 }
             }
-            mainTitle.text = Global.settings.currentTree.title
-            mainTitle.setOnClickListener {
-                TreeUtil.renameTree(this, Global.settings.openTree) { refreshInterface() }
+            mainTitle.text = Global.settings.getCurrentTree().title ?: ""
+
+            val saveButton = menuHeader.findViewById<Button>(R.id.menuHeader_save)
+            saveButton.visibility = if (Global.edited) View.VISIBLE else View.GONE
+            saveButton.setOnClickListener {
+                TreeUtil.save(false)
+                saveButton.visibility = View.GONE
             }
-            if (Global.settings.expert) {
-                val treeNumView = menuHeader.findViewById<TextView>(R.id.menuHeader_number)
-                treeNumView.text = "${Global.settings.openTree}"
-                treeNumView.visibility = ImageView.VISIBLE
-            }
-            // Puts count of existing records in menu items
-            for (i in 1..7) {
-                var count = 0
-                when (i) {
-                    1 -> count = Global.gc.people.size
-                    2 -> count = Global.gc.families.size
-                    3 -> {
-                        val mediaList1 = MediaList(Global.gc)
-                        Global.gc.accept(mediaList1)
-                        count = mediaList1.list.size
-                    }
-                    4 -> {
-                        val noteList = NoteList()
-                        Global.gc.accept(noteList)
-                        count = noteList.noteList.size + Global.gc.notes.size
-                    }
-                    5 -> count = Global.gc.sources.size
-                    6 -> count = Global.gc.repositories.size
-                    7 -> count = Global.gc.submitters.size
-                }
-                val countView = binding.mainMenu.menu.getItem(i).actionView!!.findViewById<TextView>(R.id.menu_item_text)
-                countView.text = if (count > 0) count.toString() else ""
-            }
+
+            updateMenuCount(R.id.menu_persons, Global.gc.people.size)
+            updateMenuCount(R.id.menu_families, Global.gc.families.size)
+            updateMenuCount(R.id.menu_media, MediaList(Global.gc).apply { Global.gc.accept(this) }.list.size)
+            updateMenuCount(R.id.menu_notes, NoteList().apply { Global.gc.accept(this) }.noteList.size)
+            updateMenuCount(R.id.menu_sources, Global.gc.sources.size)
+            updateMenuCount(R.id.menu_repositories, Global.gc.repositories.size)
+            updateMenuCount(R.id.menu_submitters, Global.gc.submitters.size)
         }
-        // Save button
-        val saveButton = menuHeader.findViewById<Button>(R.id.menuHeader_save)
-        saveButton.setOnClickListener { button ->
-            button.isEnabled = false
-            binding.mainLayout.closeDrawer(GravityCompat.START)
-            GlobalScope.launch(Dispatchers.IO) {
-                TreeUtil.saveJson(Global.gc, Global.settings.openTree)
-                Global.shouldSave = false
-                withContext(Dispatchers.Main) {
-                    button.visibility = View.GONE
-                    Toast.makeText(this@MainActivity, R.string.saved, Toast.LENGTH_SHORT).show()
-                }
-            }
+    }
+
+    private fun updateMenuCount(itemId: Int, count: Int) {
+        val item = binding.mainMenu.menu.findItem(itemId)
+        val actionView = item?.actionView
+        if (actionView is android.view.ViewGroup) {
+            val textView = actionView.findViewById<TextView>(R.id.menu_item_text)
+            textView?.text = count.toString()
+        } else if (actionView is TextView) {
+            actionView.text = count.toString()
         }
-        saveButton.setOnLongClickListener { button ->
-            val popup = PopupMenu(this, button)
-            popup.menu.add(0, 0, 0, R.string.revert)
-            popup.show()
-            popup.setOnMenuItemClickListener { item: MenuItem ->
-                if (item.itemId == 0) {
-                    lifecycleScope.launch(Dispatchers.IO) {
-                        TreeUtil.openGedcom(Global.settings.openTree, false)
-                        Global.edited = false
-                        withContext(Dispatchers.Main) {
-                            while (manager.backStackEntryCount > 0) {
-                                manager.popBackStackImmediate()
-                            }
-                            showFragment(DiagramFragment())
-                            binding.mainLayout.closeDrawer(GravityCompat.START)
-                            furnishMenu()
-                        }
-                    }
-                }
-                true
-            }
-            true
+    }
+
+    override fun onResume() {
+        super.onResume()
+        if (Global.gc != null) {
+            refreshInterface()
         }
-        saveButton.visibility = if (Global.shouldSave) {
-            saveButton.isEnabled = true
-            View.VISIBLE
-        } else View.GONE
+    }
+
+    private fun post(runnable: Runnable) {
+        binding.root.post(runnable)
     }
 }

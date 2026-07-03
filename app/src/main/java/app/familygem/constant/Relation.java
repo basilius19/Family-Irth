@@ -1,7 +1,8 @@
 package app.familygem.constant;
 
 public enum Relation {
-    PARENT, SIBLING, HALF_SIBLING, PARTNER, CHILD;
+    PARENT, SIBLING, HALF_SIBLING, PARTNER, CHILD,
+    PATERNAL_HALF_SIBLING, MATERNAL_HALF_SIBLING;
 
     public static Relation get(int num) {
         switch (num) {
@@ -13,6 +14,12 @@ public enum Relation {
                 return PARTNER;
             case 3:
                 return CHILD;
+            case 4:
+                return HALF_SIBLING;
+            case 5:
+                return PATERNAL_HALF_SIBLING;
+            case 6:
+                return MATERNAL_HALF_SIBLING;
         }
         return null;
     }

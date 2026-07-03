@@ -120,6 +120,7 @@ class DiagramFragment : BaseFragment(R.layout.diagram_fragment) {
             val settings = PopupMenu(context(), it)
             val menu = settings.menu
             menu.add(0, 0, 0, R.string.diagram_settings)
+            menu.add(0, 3, 0, R.string.inheritance_settings)
             if (Global.gc.people.isNotEmpty()) {
                 menu.add(0, 1, 0, R.string.export_png)
                 menu.add(0, 2, 0, R.string.export_pdf)
@@ -127,9 +128,10 @@ class DiagramFragment : BaseFragment(R.layout.diagram_fragment) {
             settings.show()
             settings.setOnMenuItemClickListener { item ->
                 when (item.itemId) {
-                    0 -> startActivity(Intent(context(), DiagramSettingsActivity::class.java)) // Diagram settings
-                    1 -> generatePng() // Export PNG
-                    2 -> generatePdf() // Export PDF
+                    0 -> startActivity(Intent(context(), DiagramSettingsActivity::class.java))
+                    3 -> app.familyirth.ui.InheritanceUtil.showSettingsDialog(context()) { refreshAll() }
+                    1 -> generatePng()
+                    2 -> generatePdf()
                     else -> return@setOnMenuItemClickListener false
                 }
                 true
@@ -195,6 +197,7 @@ class DiagramFragment : BaseFragment(R.layout.diagram_fragment) {
             if (!Global.settings.expert) binding.diagramOptions.visibility = View.GONE
         } else {
             binding.diagramWheel.root.visibility = View.VISIBLE
+            diagramJob?.cancel()
             diagramJob = lifecycleScope.launch(Dispatchers.Default) {
                 Global.indi = fulcrum.id // Confirms it just in case
                 val settings = Global.settings.diagram
@@ -216,22 +219,20 @@ class DiagramFragment : BaseFragment(R.layout.diagram_fragment) {
 
     /** Creates cards, waits for all images loaded, detects card sizes and adds other elements to layout.
      * Called each time the fragment starts and clicking on a card. */
-    private suspend fun drawDiagram() = coroutineScope {
-        graphicNodes.clear()
-        loadingImages.clear()
-        // Place various type of graphic nodes in 'graphicNodes' list
-        for (personNode in graph.personNodes) {
-            ensureActive()
-            if (personNode.mini) graphicNodes.add(GraphicMiniCard(context(), personNode))
-            else graphicNodes.add(GraphicPerson(context(), personNode))
-        }
-        // First layout of cards
-        graphicNodes.forEach {
-            ensureActive()
-            it.measure(MeasureSpec.UNSPECIFIED, MeasureSpec.AT_MOST)
-            it.layout(0, 0, it.measuredWidth, it.measuredHeight)
-        }
+    private suspend fun drawDiagram() {
         withContext(Dispatchers.Main) {
+            graphicNodes.clear()
+            loadingImages.clear()
+            // Place various type of graphic nodes in 'graphicNodes' list
+            for (personNode in graph.personNodes) {
+                if (personNode.mini) graphicNodes.add(GraphicMiniCard(context(), personNode))
+                else graphicNodes.add(GraphicPerson(context(), personNode))
+            }
+            // First layout of cards
+            graphicNodes.forEach {
+                it.measure(MeasureSpec.UNSPECIFIED, MeasureSpec.AT_MOST)
+                it.layout(0, 0, it.measuredWidth, it.measuredHeight)
+            }
             // Loads images
             loadingImages.forEach {
                 FileUtil.showImage(it.first, it.second)
@@ -241,9 +242,9 @@ class DiagramFragment : BaseFragment(R.layout.diagram_fragment) {
                 loadingImages.forEach { it.second.tag = R.id.tag_object }
             }
         }
+
         // Waits for images to be loaded
         do {
-            ensureActive()
             delay(100) // Anyway a little delay is useful to correctly calculate lines and pan to fulcrum
             var imageToLoad = false
             for (it in loadingImages) {
@@ -253,6 +254,7 @@ class DiagramFragment : BaseFragment(R.layout.diagram_fragment) {
                 }
             }
         } while (imageToLoad)
+
         // Only one person in the diagram
         if (graphicNodes.size == 1) {
             withContext(Dispatchers.Main) {
@@ -279,18 +281,21 @@ class DiagramFragment : BaseFragment(R.layout.diagram_fragment) {
         } else { // Two or more persons in the diagram or PDF print
             // Gets the dimensions of each node converting from pixel to dip
             graphicNodes.forEach {
-                ensureActive()
                 // Second measurement to get final card size
                 it.measure(MeasureSpec.UNSPECIFIED, MeasureSpec.UNSPECIFIED)
                 it.metric.width = toDp(it.measuredWidth)
                 it.metric.height = toDp(it.measuredHeight)
             }
-            graph.initNodes() // Initializes nodes and lines
-            // Adds bond nodes
-            for (bond in graph.bonds) {
-                graphicNodes.add(GraphicBond(context(), bond))
+            withContext(Dispatchers.Default) {
+                graph.initNodes() // Initializes nodes and lines
+                // Adds bond nodes
+                for (bond in graph.bonds) {
+                    withContext(Dispatchers.Main) {
+                        graphicNodes.add(GraphicBond(context(), bond))
+                    }
+                }
+                graph.placeNodes() // Calculates final position
             }
-            graph.placeNodes() // Calculates final position
             // Other diagram elements
             withContext(Dispatchers.Main) {
                 box.removeAllViews()
@@ -680,6 +685,7 @@ class DiagramFragment : BaseFragment(R.layout.diagram_fragment) {
         Global.indi = fulcrum.id
         Global.familyNum = whichFamily
         binding.diagramWheel.root.visibility = View.VISIBLE
+        diagramJob?.cancel()
         diagramJob = lifecycleScope.launch(Dispatchers.Default) {
             graph.showFamily(Global.familyNum)
             graph.startFrom(fulcrum)

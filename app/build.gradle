@@ -23,7 +23,7 @@ android {
         }
     }
     defaultConfig {
-        applicationId = 'app.familygem'
+        applicationId = 'app.familyirth'
         minSdk = 21
         targetSdk = 36.1
         versionCode = 28

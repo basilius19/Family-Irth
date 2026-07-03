@@ -149,7 +149,7 @@ class RelativesFragment : BaseFragment() {
             else FamilyType.HALF
             tempGroups.add(
                 GroupData(
-                    parentFamily, findGroupMembers(parentFamily, type), type, branch, listIndexIncrement++, lineageIndex, parentIndex, groupIndex
+                    parentFamily, findGroupMembers(parentFamily, type, branch), type, branch, listIndexIncrement++, lineageIndex, parentIndex, groupIndex
                 )
             )
         }
@@ -266,7 +266,7 @@ class RelativesFragment : BaseFragment() {
     /**
      * Collects persons for a group, given a family and type.
      */
-    private fun findGroupMembers(family: Family, type: FamilyType): List<Pair<Person, Relation>> {
+    private fun findGroupMembers(family: Family, type: FamilyType, branch: Branch = Branch.ANY): List<Pair<Person, Relation>> {
         val members = mutableListOf<Pair<Person, Relation>>()
         fun add(person: Person, relation: Relation) {
             members.add(Pair(person, relation))
@@ -277,7 +277,12 @@ class RelativesFragment : BaseFragment() {
                 family.getChildren(Global.gc).filterNot { it == person }.forEach { add(it, Relation.SIBLING) }
             }
             FamilyType.HALF -> {
-                family.getChildren(Global.gc).forEach { add(it, Relation.HALF_SIBLING) }
+                val relation = when (branch) {
+                    Branch.PATERNAL -> Relation.PATERNAL_HALF_SIBLING
+                    Branch.MATERNAL -> Relation.MATERNAL_HALF_SIBLING
+                    else -> Relation.HALF_SIBLING
+                }
+                family.getChildren(Global.gc).forEach { add(it, relation) }
             }
             FamilyType.ORIGIN_SMALL -> {}
             FamilyType.OWN -> {

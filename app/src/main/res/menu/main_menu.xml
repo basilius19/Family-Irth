@@ -48,5 +48,9 @@
             android:id="@+id/menu_settings"
             android:icon="@drawable/gear"
             android:title="@string/tree_settings" />
+        <item
+            android:id="@+id/menu_inheritance_settings"
+            android:icon="@drawable/gear"
+            android:title="@string/inheritance_settings" />
     </group>
 </menu>

@@ -150,6 +150,8 @@ object PersonUtil {
                 Relation.PARENT -> R.string.father
                 Relation.SIBLING -> R.string.brother
                 Relation.HALF_SIBLING -> R.string.half_brother
+                Relation.PATERNAL_HALF_SIBLING -> R.string.paternal_half_brother
+                Relation.MATERNAL_HALF_SIBLING -> R.string.maternal_half_brother
                 Relation.PARTNER -> when (status) {
                     Status.MARRIED -> R.string.husband
                     Status.DIVORCED -> R.string.ex_husband
@@ -163,6 +165,8 @@ object PersonUtil {
                 Relation.PARENT -> R.string.mother
                 Relation.SIBLING -> R.string.sister
                 Relation.HALF_SIBLING -> R.string.half_sister
+                Relation.PATERNAL_HALF_SIBLING -> R.string.paternal_half_sister
+                Relation.MATERNAL_HALF_SIBLING -> R.string.maternal_half_sister
                 Relation.PARTNER -> when (status) {
                     Status.MARRIED -> R.string.wife
                     Status.DIVORCED -> R.string.ex_wife
@@ -176,6 +180,8 @@ object PersonUtil {
                 Relation.PARENT -> R.string.parent
                 Relation.SIBLING -> R.string.sibling
                 Relation.HALF_SIBLING -> R.string.half_sibling
+                Relation.PATERNAL_HALF_SIBLING -> R.string.paternal_half_sibling
+                Relation.MATERNAL_HALF_SIBLING -> R.string.maternal_half_sibling
                 Relation.PARTNER -> when (status) {
                     Status.MARRIED -> R.string.spouse
                     Status.DIVORCED -> R.string.ex_spouse

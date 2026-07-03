@@ -74,7 +74,7 @@ class ProfileActivity : AppCompatActivity() {
     private lateinit var adapter: PagesAdapter
     private lateinit var binding: ProfileActivityBinding
     private lateinit var fabView: FloatingActionButton
-    private val pages = arrayOfNulls<Fragment>(3)
+    private val pages = arrayOfNulls<Fragment>(4)
     var insets = Insets.NONE
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -95,9 +95,10 @@ class ProfileActivity : AppCompatActivity() {
             TabLayoutMediator(profileTabs, profilePager) { tab, position ->
                 tab.text = getString(
                     when (position) {
-                        0 -> R.string.media
+                        0 -> R.string.inheritance
                         1 -> R.string.events
-                        else -> R.string.relatives
+                        2 -> R.string.relatives
+                        else -> R.string.media
                     }
                 )
             }.attach()
@@ -109,7 +110,7 @@ class ProfileActivity : AppCompatActivity() {
                 }
             })
             // Only at first creation selects one specific tab
-            if (savedInstanceState == null) profileTabs.getTabAt(intent.getIntExtra(Extra.PAGE, 1))?.select()
+            if (savedInstanceState == null) profileTabs.getTabAt(intent.getIntExtra(Extra.PAGE, 0))?.select()
 
             // The person displayed
             person = Memory.getLeaderObject() as Person?
@@ -170,14 +171,15 @@ class ProfileActivity : AppCompatActivity() {
 
         override fun createFragment(position: Int): Fragment {
             pages[position] = when (position) {
-                0 -> MediaFragment()
+                0 -> InheritanceFragment()
                 1 -> FactsFragment()
-                else -> RelativesFragment()
+                2 -> RelativesFragment()
+                else -> MediaFragment()
             }
             return pages[position]!!
         }
 
-        override fun getItemCount(): Int = 3
+        override fun getItemCount(): Int = 4
 
         /** Reloads the content of the three pages. */
         fun notifyPagesChanged() {
@@ -500,6 +502,7 @@ class ProfileActivity : AppCompatActivity() {
         if (familyLabels[1] != null) menu.add(0, 2, 0, familyLabels[1])
         if (Global.settings.currentTree.root == null || Global.settings.currentTree.root != person?.id)
             menu.add(0, 3, 0, R.string.make_root)
+        menu.add(0, 6, 0, R.string.inheritance_settings)
         menu.add(0, 4, 0, R.string.modify)
         menu.add(0, 5, 0, R.string.delete)
         return true
@@ -516,6 +519,11 @@ class ProfileActivity : AppCompatActivity() {
                 tree.root = person?.id
                 Global.settings.save()
                 Toast.makeText(this, getString(R.string.this_is_root, U.properName(person)), Toast.LENGTH_LONG).show()
+            }
+            6 -> { // Inheritance settings
+                app.familyirth.ui.InheritanceUtil.showSettingsDialog(this) {
+                    adapter.notifyPagesChanged()
+                }
             }
             4 -> { // Edit
                 val intent = Intent(this, PersonEditorActivity::class.java)
