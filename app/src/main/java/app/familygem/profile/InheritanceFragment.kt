@@ -158,7 +158,7 @@ class InheritanceFragment : BaseFragment() {
             val heirShare = amountText?.tag as? InheritanceCalculator.HeirShare
             if (heirShare != null) {
                 val value = (heirShare.finalPart.toDouble() / heirShare.finalBase) * estateAmount
-                amountText.text = String.format(Locale.getDefault(), "%.2f", value)
+                amountText.text = String.format(Locale.getDefault(), "%.2f €", value)
             }
         }
     }

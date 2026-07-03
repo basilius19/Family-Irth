@@ -70,6 +70,7 @@ import graph.gedcom.PersonNode
 import graph.gedcom.Util
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
@@ -197,22 +198,25 @@ class DiagramFragment : BaseFragment(R.layout.diagram_fragment) {
             if (!Global.settings.expert) binding.diagramOptions.visibility = View.GONE
         } else {
             binding.diagramWheel.root.visibility = View.VISIBLE
-            diagramJob?.cancel()
-            diagramJob = lifecycleScope.launch(Dispatchers.Default) {
-                Global.indi = fulcrum.id // Confirms it just in case
-                val settings = Global.settings.diagram
-                graph.setGedcom(Global.gc).setLayoutDirection(leftToRight)
-                    .maxAncestors(settings.ancestors)
-                    .maxGreatUncles(settings.uncles)
-                    .displaySpouses(settings.spouses)
-                    .maxDescendants(settings.descendants)
-                    .maxSiblingsNephews(settings.siblings)
-                    .maxUnclesCousins(settings.cousins)
-                    .displayNumbers(settings.numbers)
-                    .displayDuplicateLines(settings.duplicates)
-                    .showFamily(Global.familyNum)
-                    .startFrom(fulcrum)
-                drawDiagram()
+            val previousJob = diagramJob
+            Global.indi = fulcrum.id // Confirms it just in case
+            diagramJob = lifecycleScope.launch {
+                previousJob?.cancelAndJoin() // Ensure previous work is completely finished
+                withContext(Dispatchers.Default) {
+                    val settings = Global.settings.diagram
+                    graph.setGedcom(Global.gc).setLayoutDirection(leftToRight)
+                        .maxAncestors(settings.ancestors)
+                        .maxGreatUncles(settings.uncles)
+                        .displaySpouses(settings.spouses)
+                        .maxDescendants(settings.descendants)
+                        .maxSiblingsNephews(settings.siblings)
+                        .maxUnclesCousins(settings.cousins)
+                        .displayNumbers(settings.numbers)
+                        .displayDuplicateLines(settings.duplicates)
+                        .showFamily(Global.familyNum)
+                        .startFrom(fulcrum)
+                    drawDiagram()
+                }
             }
         }
     }
@@ -685,11 +689,14 @@ class DiagramFragment : BaseFragment(R.layout.diagram_fragment) {
         Global.indi = fulcrum.id
         Global.familyNum = whichFamily
         binding.diagramWheel.root.visibility = View.VISIBLE
-        diagramJob?.cancel()
-        diagramJob = lifecycleScope.launch(Dispatchers.Default) {
-            graph.showFamily(Global.familyNum)
-            graph.startFrom(fulcrum)
-            drawDiagram()
+        val previousJob = diagramJob
+        diagramJob = lifecycleScope.launch {
+            previousJob?.cancelAndJoin()
+            withContext(Dispatchers.Default) {
+                graph.showFamily(Global.familyNum)
+                graph.startFrom(fulcrum)
+                drawDiagram()
+            }
         }
     }
 
