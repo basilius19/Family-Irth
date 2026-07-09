@@ -43,6 +43,9 @@ public class Notifier {
         // With custom fixed date is nonsense to create birthday notifications
         if (tree != null && tree.settings.customDate && toDo != What.DELETE) return;
 
+        // If tree is null, we can't do anything except maybe for REBOOT/UPDATE which iterate over all trees
+        if (tree == null && (toDo == What.DELETE || toDo == What.CREATE || toDo == What.DEFAULT)) return;
+
         // Creates the notification channel, necessary only on API 26+
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             NotificationChannel channel = new NotificationChannel(CHANNEL_ID, context.getText(R.string.birthdays),
@@ -143,7 +146,7 @@ public class Notifier {
      * Generates an alarm from each birthday of the provided tree.
      */
     void createAlarms(Context context, Settings.Tree tree) {
-        if (tree.birthdays == null) return;
+        if (tree == null || tree.birthdays == null) return;
         // Sorts birthdays by date
         Collections.sort(tree.birthdays, (birthday1, birthday2) -> {
             if (birthday1.date == birthday2.date) return 0;
@@ -175,7 +178,7 @@ public class Notifier {
      * Deletes all alarms already set for a tree.
      */
     void deleteAlarms(Context context, Settings.Tree tree) {
-        if (tree.birthdays == null) return;
+        if (tree == null || tree.birthdays == null) return;
         int eventId = tree.id * FACTOR;
         AlarmManager alarmManager = (AlarmManager)context.getSystemService(Context.ALARM_SERVICE);
         for (Settings.Birthday b : new ArrayList<>(tree.birthdays)) { // Copies them to avoid ConcurrentModificationException

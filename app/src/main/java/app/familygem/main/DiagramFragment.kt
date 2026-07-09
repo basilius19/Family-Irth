@@ -10,8 +10,10 @@ import android.graphics.Matrix
 import android.graphics.Paint
 import android.graphics.Path
 import android.graphics.pdf.PdfDocument
+import android.os.Build
 import android.os.Bundle
 import android.view.ContextMenu
+import android.view.DragEvent
 import android.view.Gravity
 import android.view.LayoutInflater
 import android.view.MenuItem
@@ -19,6 +21,7 @@ import android.view.MotionEvent
 import android.view.View
 import android.view.View.MeasureSpec
 import android.view.ViewGroup
+import android.widget.ImageButton
 import android.widget.ImageView
 import android.widget.RelativeLayout
 import android.widget.TextView
@@ -54,6 +57,7 @@ import app.familygem.profile.ProfileActivity
 import app.familygem.util.ChangeUtil
 import app.familygem.util.FamilyUtil
 import app.familygem.util.FileUtil
+import app.familygem.util.InsetsUtil
 import app.familygem.util.PersonUtil
 import app.familygem.util.TreeUtil
 import app.familygem.util.Util.confirmDelete
@@ -71,7 +75,6 @@ import graph.gedcom.Util
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.cancelAndJoin
-import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
@@ -86,7 +89,7 @@ import java.util.Locale
 class DiagramFragment : BaseFragment(R.layout.diagram_fragment) {
 
     private lateinit var binding: DiagramFragmentBinding
-    private val graph = Graph() // Creates a diagram model
+    private var graph = Graph() 
     private lateinit var moveLayout: MoveLayout
     private lateinit var box: RelativeLayout
     private var fulcrumView: GraphicPerson? = null
@@ -131,8 +134,8 @@ class DiagramFragment : BaseFragment(R.layout.diagram_fragment) {
                 when (item.itemId) {
                     0 -> startActivity(Intent(context(), DiagramSettingsActivity::class.java))
                     3 -> app.familyirth.ui.InheritanceUtil.showSettingsDialog(context()) { refreshAll() }
-                    1 -> generatePng()
-                    2 -> generatePdf()
+                    1 -> generatePng() 
+                    2 -> generatePdf() 
                     else -> return@setOnMenuItemClickListener false
                 }
                 true
@@ -153,13 +156,9 @@ class DiagramFragment : BaseFragment(R.layout.diagram_fragment) {
         return context ?: Global.context
     }
 
-    // Called after choosePersonLauncher
     override fun onResume() {
-        // Reasons why we should continue, especially things that have changed
         mayShow = mayShow || graph.fulcrum == null || graph.fulcrum.id != Global.indi || graph.whichFamily != Global.familyNum
-        super.onResume() // Must stay here to apply mayShow value
-        // Sometimes MainActivity calls onPause() during the creation of the diagram, e.g. on entering multi window
-        // therefore we need to check this state and in case restart diagram
+        super.onResume() 
         box.postDelayed({
             if (binding.diagramWheel.root.isVisible && diagramJob != null && diagramJob!!.isCancelled) {
                 startDiagram()
@@ -171,15 +170,12 @@ class DiagramFragment : BaseFragment(R.layout.diagram_fragment) {
         startDiagram()
     }
 
-    /** Identifies the fulcrum person to start from, shows the button 'Add the first person' or starts the diagram. */
     private fun startDiagram() {
-        // Finds fulcrum
         val ids = arrayOf(Global.indi, Global.settings.currentTree.root, TreeUtil.findRootId(Global.gc))
         var fulcrum: Person? = null
         for (id in ids) {
             fulcrum = Global.gc.getPerson(id)
             if (fulcrum != null) {
-                // Checks if fulcrum is one of the first two spouses
                 val spouseRefs = fulcrum.getSpouseFamilies(Global.gc).firstOrNull()?.getSpouseRefs()
                 if (spouseRefs != null && spouseRefs.indexOfFirst { it.ref == id } >= 2) {
                     fulcrum = Global.gc.getPerson(spouseRefs[0].ref)
@@ -187,7 +183,6 @@ class DiagramFragment : BaseFragment(R.layout.diagram_fragment) {
                 } else break
             }
         }
-        // Empty diagram
         if (fulcrum == null) {
             box.removeAllViews()
             val button = LayoutInflater.from(context()).inflate(R.layout.diagram_button, null)
@@ -199,12 +194,15 @@ class DiagramFragment : BaseFragment(R.layout.diagram_fragment) {
         } else {
             binding.diagramWheel.root.visibility = View.VISIBLE
             val previousJob = diagramJob
-            Global.indi = fulcrum.id // Confirms it just in case
+            Global.indi = fulcrum.id
             diagramJob = lifecycleScope.launch {
-                previousJob?.cancelAndJoin() // Ensure previous work is completely finished
+                previousJob?.cancelAndJoin()
+                val newGraph = Graph()
+                graph = newGraph
+                moveLayout.graph = newGraph
                 withContext(Dispatchers.Default) {
                     val settings = Global.settings.diagram
-                    graph.setGedcom(Global.gc).setLayoutDirection(leftToRight)
+                    newGraph.setGedcom(Global.gc).setLayoutDirection(leftToRight)
                         .maxAncestors(settings.ancestors)
                         .maxGreatUncles(settings.uncles)
                         .displaySpouses(settings.spouses)
@@ -215,41 +213,34 @@ class DiagramFragment : BaseFragment(R.layout.diagram_fragment) {
                         .displayDuplicateLines(settings.duplicates)
                         .showFamily(Global.familyNum)
                         .startFrom(fulcrum)
-                    drawDiagram()
+                    drawDiagram(newGraph)
                 }
             }
         }
     }
 
-    /** Creates cards, waits for all images loaded, detects card sizes and adds other elements to layout.
-     * Called each time the fragment starts and clicking on a card. */
-    private suspend fun drawDiagram() {
+    private suspend fun drawDiagram(currentGraph: Graph) {
         withContext(Dispatchers.Main) {
             graphicNodes.clear()
             loadingImages.clear()
-            // Place various type of graphic nodes in 'graphicNodes' list
-            for (personNode in graph.personNodes) {
+            for (personNode in currentGraph.personNodes) {
                 if (personNode.mini) graphicNodes.add(GraphicMiniCard(context(), personNode))
                 else graphicNodes.add(GraphicPerson(context(), personNode))
             }
-            // First layout of cards
             graphicNodes.forEach {
                 it.measure(MeasureSpec.UNSPECIFIED, MeasureSpec.AT_MOST)
                 it.layout(0, 0, it.measuredWidth, it.measuredHeight)
             }
-            // Loads images
             loadingImages.forEach {
                 FileUtil.showImage(it.first, it.second)
             }
-            // To stop waiting for images to be loaded
             binding.diagramWheel.root.setOnClickListener {
                 loadingImages.forEach { it.second.tag = R.id.tag_object }
             }
         }
 
-        // Waits for images to be loaded
         do {
-            delay(100) // Anyway a little delay is useful to correctly calculate lines and pan to fulcrum
+            delay(100) 
             var imageToLoad = false
             for (it in loadingImages) {
                 if (it.second.tag != R.id.tag_object) {
@@ -259,15 +250,12 @@ class DiagramFragment : BaseFragment(R.layout.diagram_fragment) {
             }
         } while (imageToLoad)
 
-        // Only one person in the diagram
         if (graphicNodes.size == 1) {
             withContext(Dispatchers.Main) {
-                // Puts the card under the suggestion balloon
                 val singleNode = graphicNodes[0]
                 singleNode.id = R.id.tag_fulcrum
                 box.removeAllViews()
                 val popupLayout = SuggestionPopup(context(), singleNode, R.string.long_press_menu)
-                // Adds the glow to the fulcrum card
                 if (fulcrumView != null) {
                     box.post {
                         val glowParams = ConstraintLayout.LayoutParams(singleNode.width + glowSpace * 2, singleNode.height + glowSpace * 2)
@@ -282,66 +270,55 @@ class DiagramFragment : BaseFragment(R.layout.diagram_fragment) {
                 }
                 binding.diagramWheel.root.visibility = View.GONE
             }
-        } else { // Two or more persons in the diagram or PDF print
-            // Gets the dimensions of each node converting from pixel to dip
+        } else { 
             graphicNodes.forEach {
-                // Second measurement to get final card size
                 it.measure(MeasureSpec.UNSPECIFIED, MeasureSpec.UNSPECIFIED)
                 it.metric.width = toDp(it.measuredWidth)
                 it.metric.height = toDp(it.measuredHeight)
             }
             withContext(Dispatchers.Default) {
-                graph.initNodes() // Initializes nodes and lines
-                // Adds bond nodes
-                for (bond in graph.bonds) {
+                currentGraph.initNodes() 
+                for (bond in currentGraph.bonds) {
                     withContext(Dispatchers.Main) {
                         graphicNodes.add(GraphicBond(context(), bond))
                     }
                 }
-                graph.placeNodes() // Calculates final position
+                currentGraph.placeNodes() 
             }
-            // Other diagram elements
             withContext(Dispatchers.Main) {
                 box.removeAllViews()
-                // Adds the lines
-                lines = Lines(context(), graph.lines, false)
+                lines = Lines(context(), currentGraph.lines, false)
                 box.addView(lines, 0)
-                backLines = Lines(context(), graph.backLines, true)
+                backLines = Lines(context(), currentGraph.backLines, true)
                 box.addView(backLines, 0)
-                duplicateLines = DuplicateLines(context())
+                duplicateLines = DuplicateLines(context(), currentGraph)
                 box.addView(duplicateLines, 0)
-                // Adds the glow
                 val fulcrumNode = fulcrumView!!.metric as PersonNode
                 val glowParams = RelativeLayout.LayoutParams(toPx(fulcrumNode.width) + glowSpace * 2, toPx(fulcrumNode.height) + glowSpace * 2)
                 glowParams.rightMargin = -glowSpace
                 glowParams.bottomMargin = -glowSpace
                 box.addView(FulcrumGlow(context()), 0, glowParams)
-                displaceDiagram()
+                displaceDiagram(currentGraph)
             }
         }
     }
 
-    /** Places cards on their final position and updates glow and lines. */
-    private fun displaceDiagram() {
-        // Position of the nodes from dips to pixels
+    private fun displaceDiagram(currentGraph: Graph) {
         graphicNodes.forEach {
             val params = it.layoutParams as RelativeLayout.LayoutParams
             params.leftMargin = toPx(it.metric.x)
             params.topMargin = toPx(it.metric.y)
             box.addView(it)
         }
-        // The glow follows fulcrum
         val glowParams = glow!!.layoutParams as RelativeLayout.LayoutParams
         glowParams.leftMargin = toPx(fulcrumView!!.metric.x) - glowSpace
         glowParams.topMargin = toPx(fulcrumView!!.metric.y) - glowSpace
-        moveLayout.childWidth = toPx(graph.width) + box.paddingStart * 2
-        moveLayout.childHeight = toPx(graph.height) + box.paddingTop * 2
-        // Updates lines
+        moveLayout.childWidth = toPx(currentGraph.width) + box.paddingStart * 2
+        moveLayout.childHeight = toPx(currentGraph.height) + box.paddingTop * 2
         lines.invalidate()
         backLines.invalidate()
         duplicateLines.invalidate()
         binding.diagramWheel.root.visibility = View.GONE
-        // Pans to fulcrum
         val scale = moveLayout.minimumScale()
         val padding = box.paddingTop * scale
         moveLayout.panTo(
@@ -350,7 +327,6 @@ class DiagramFragment : BaseFragment(R.layout.diagram_fragment) {
         )
     }
 
-    /** Updates both diagram and main menu. */
     private fun refreshAll() {
         startDiagram()
         (requireActivity() as MainActivity).furnishMenu()
@@ -361,7 +337,6 @@ class DiagramFragment : BaseFragment(R.layout.diagram_fragment) {
         if (diagramJob != null && diagramJob!!.isActive) diagramJob!!.cancel()
     }
 
-    /** Puts a view under the suggestion popup. */
     inner class SuggestionPopup(context: Context, private val childView: View, suggestion: Int) : ConstraintLayout(context) {
         init {
             LayoutInflater.from(context).inflate(R.layout.popup_layout, this, true)
@@ -375,7 +350,7 @@ class DiagramFragment : BaseFragment(R.layout.diagram_fragment) {
             popup?.findViewById<TextView>(R.id.popup_text)?.setText(suggestion)
             popup?.visibility = INVISIBLE
             popup?.setOnTouchListener { view, event ->
-                view.performClick() // Useless but required
+                view.performClick() 
                 if (event.action == MotionEvent.ACTION_DOWN) {
                     view.visibility = INVISIBLE
                     return@setOnTouchListener true
@@ -399,11 +374,10 @@ class DiagramFragment : BaseFragment(R.layout.diagram_fragment) {
         }
     }
 
-    /** The glow around fulcrum card. */
     inner class FulcrumGlow(context: Context?) : View(context) {
         private var paint = Paint(Paint.ANTI_ALIAS_FLAG)
         private var bmf = BlurMaskFilter(toPx(25f).toFloat(), BlurMaskFilter.Blur.NORMAL)
-        private var extend = toPx(5f) // draw a rectangle a little bigger
+        private var extend = toPx(5f) 
 
         init {
             glow = this
@@ -427,14 +401,12 @@ class DiagramFragment : BaseFragment(R.layout.diagram_fragment) {
         }
     }
 
-    /** Node with one person or one bond. */
     abstract class GraphicMetric(context: Context, val metric: Metric) : RelativeLayout(context) {
         init {
             layoutParams = LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT)
         }
     }
 
-    /** Card of a person. */
     inner class GraphicPerson(context: Context, personNode: PersonNode) : GraphicMetric(context, personNode) {
         var background: ImageView
 
@@ -467,7 +439,7 @@ class DiagramFragment : BaseFragment(R.layout.diagram_fragment) {
             layoutDirection = LAYOUT_DIRECTION_LOCALE
             registerForContextMenu(this)
             setOnClickListener {
-                if (!diagramJob!!.isActive) { // Avoids multiple clicks
+                if (diagramJob == null || !diagramJob!!.isActive) { 
                     if (person.id == Global.indi) {
                         Memory.setLeader(person)
                         startActivity(Intent(getContext(), ProfileActivity::class.java))
@@ -479,17 +451,15 @@ class DiagramFragment : BaseFragment(R.layout.diagram_fragment) {
         }
 
         override fun invalidate() {
-            // Changes background color for PNG or PDF export
             if (printing) {
                 if ((metric as PersonNode).acquired)
                     background.setBackgroundResource(R.drawable.person_background_partner_print)
-                else // Removes fulcrum background
+                else 
                     background.setBackgroundResource(R.drawable.person_background)
             }
         }
     }
 
-    /** Marriage with optional year and vertical line. */
     inner class GraphicBond(context: Context, bond: Bond) : GraphicMetric(context, bond) {
         private var hearth: View? = null
 
@@ -528,7 +498,6 @@ class DiagramFragment : BaseFragment(R.layout.diagram_fragment) {
         }
     }
 
-    /** Little ancestry or progeny card. */
     inner class GraphicMiniCard(context: Context, personNode: PersonNode) : GraphicMetric(context, personNode) {
         private val layout: RelativeLayout
 
@@ -545,7 +514,7 @@ class DiagramFragment : BaseFragment(R.layout.diagram_fragment) {
             } else if (personNode.acquired) {
                 layout.setBackgroundResource(R.drawable.person_background_partner)
             }
-            setOnClickListener { if (!diagramJob!!.isActive) clickCard(personNode.person) }
+            setOnClickListener { if (diagramJob == null || !diagramJob!!.isActive) clickCard(personNode.person) }
         }
 
         override fun invalidate() {
@@ -558,14 +527,10 @@ class DiagramFragment : BaseFragment(R.layout.diagram_fragment) {
         }
     }
 
-    /** The view of lines connecting the cards. */
     inner class Lines(context: Context, private val lineGroups: List<Set<Line>>, private val dashed: Boolean) : View(context) {
         private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
-        private val paths: MutableList<Path> = ArrayList() // Each path contains many lines
-        private val biggestPath = graph.biggestPathSize
-        private val maxBitmap = graph.maxBitmapSize
+        private val paths: MutableList<Path> = ArrayList() 
         private val matrix = Matrix()
-        //private val colors = arrayOf(Color.WHITE, Color.RED, Color.CYAN, Color.MAGENTA, Color.GREEN, Color.BLACK, Color.YELLOW, Color.BLUE)
 
         init {
             paint.style = Paint.Style.STROKE
@@ -573,8 +538,7 @@ class DiagramFragment : BaseFragment(R.layout.diagram_fragment) {
 
         override fun invalidate() {
             paint.color = ResourcesCompat.getColor(resources, if (printing) R.color.diagram_lines_print else R.color.diagram_lines_screen, null)
-            paths.clear() // In case of PNG or PDF print
-            // Put the lines in one or more paths
+            paths.clear() 
             for ((pathNum, lineGroup) in lineGroups.withIndex()) {
                 if (pathNum >= paths.size) paths.add(Path())
                 val path = paths[pathNum]
@@ -586,14 +550,15 @@ class DiagramFragment : BaseFragment(R.layout.diagram_fragment) {
                     path.moveTo(x1, y1)
                     if (line is CurveLine) {
                         path.cubicTo(x1, y2, x2, y1, x2, y2)
-                    } else { // Horizontal or vertical line
+                    } else { 
                         path.lineTo(x2, y2)
                     }
                 }
             }
-            // Possibly downscales paths and thickness
             var stroke = lineStroke.toFloat()
             val dashIntervals = floatArrayOf(lineDash.toFloat(), lineDash.toFloat())
+            val biggestPath = graph.biggestPathSize
+            val maxBitmap = graph.maxBitmapSize
             if (biggestPath > maxBitmap) {
                 val factor = maxBitmap / biggestPath
                 matrix.setScale(factor, factor)
@@ -607,7 +572,6 @@ class DiagramFragment : BaseFragment(R.layout.diagram_fragment) {
             paint.strokeWidth = stroke
             if (dashed) paint.pathEffect = DashPathEffect(dashIntervals, 0f)
 
-            // Update this view size
             val params = layoutParams as RelativeLayout.LayoutParams
             params.width = toPx(graph.width)
             params.height = toPx(graph.height)
@@ -615,24 +579,22 @@ class DiagramFragment : BaseFragment(R.layout.diagram_fragment) {
         }
 
         override fun onDraw(canvas: Canvas) {
-            // Possibly upscale canvas
+            val biggestPath = graph.biggestPathSize
+            val maxBitmap = graph.maxBitmapSize
             if (biggestPath > maxBitmap) {
                 val factor = biggestPath / maxBitmap
                 matrix.setScale(factor, factor)
                 canvas.concat(matrix)
             }
-            // Draw the paths
-            //paths.forEachIndexed { i, it -> paint.color = colors[i % colors.size];
             paths.forEach {
                 canvas.drawPath(it, paint)
             }
         }
     }
 
-    /** The view of lines connecting duplicated persons. */
-    inner class DuplicateLines(context: Context) : View(context) {
+    inner class DuplicateLines(context: Context, private val currentGraph: Graph) : View(context) {
         private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
-        private val paths: MutableList<Path> = ArrayList(3) // Each path contains many lines
+        private val paths: MutableList<Path> = ArrayList(3) 
         private val colors = arrayOf(R.color.male, R.color.female, R.color.undefined)
 
         init {
@@ -643,7 +605,7 @@ class DiagramFragment : BaseFragment(R.layout.diagram_fragment) {
         }
 
         override fun invalidate() {
-            for (line in graph.duplicateLines) {
+            for (line in currentGraph.duplicateLines) {
                 val pathNum = when (line.gender) {
                     Util.Gender.MALE -> 0
                     Util.Gender.FEMALE -> 1
@@ -653,15 +615,13 @@ class DiagramFragment : BaseFragment(R.layout.diagram_fragment) {
                 path.moveTo(toPxFloat(line.x1), toPxFloat(line.y1))
                 path.quadTo(toPxFloat(line.x3), toPxFloat(line.y3), toPxFloat(line.x2), toPxFloat(line.y2))
             }
-            // Update this view size
             val params = layoutParams as RelativeLayout.LayoutParams
-            params.width = toPx(graph.width)
-            params.height = toPx(graph.height)
+            params.width = toPx(currentGraph.width)
+            params.height = toPx(currentGraph.height)
             requestLayout()
         }
 
         override fun onDraw(canvas: Canvas) {
-            // Draw the paths
             paths.forEachIndexed { i, it ->
                 paint.color = ResourcesCompat.getColor(resources, colors[i], null)
                 canvas.drawPath(it, paint)
@@ -673,7 +633,6 @@ class DiagramFragment : BaseFragment(R.layout.diagram_fragment) {
         if (TreeUtil.isGlobalGedcomOk { selectParentFamily(person) }) selectParentFamily(person)
     }
 
-    /** Asks which family to display in the diagram if fulcrum has many parent families. */
     private fun selectParentFamily(fulcrum: Person?) {
         val families = fulcrum!!.getParentFamilies(Global.gc)
         if (families.size > 1) {
@@ -684,7 +643,6 @@ class DiagramFragment : BaseFragment(R.layout.diagram_fragment) {
         }
     }
 
-    // Completes above function
     private fun completeSelect(fulcrum: Person, whichFamily: Int) {
         Global.indi = fulcrum.id
         Global.familyNum = whichFamily
@@ -692,10 +650,13 @@ class DiagramFragment : BaseFragment(R.layout.diagram_fragment) {
         val previousJob = diagramJob
         diagramJob = lifecycleScope.launch {
             previousJob?.cancelAndJoin()
+            val newGraph = Graph()
+            graph = newGraph
+            moveLayout.graph = newGraph
             withContext(Dispatchers.Default) {
-                graph.showFamily(Global.familyNum)
-                graph.startFrom(fulcrum)
-                drawDiagram()
+                newGraph.showFamily(Global.familyNum)
+                newGraph.startFrom(fulcrum)
+                drawDiagram(newGraph)
             }
         }
     }
@@ -714,8 +675,8 @@ class DiagramFragment : BaseFragment(R.layout.diagram_fragment) {
 
     private lateinit var person: Person
     private lateinit var personId: String
-    private var parentFam: Family? = null // Displayed family in which the person is child
-    private var spouseFam: Family? = null // Selected family in which the person is spouse
+    private var parentFam: Family? = null 
+    private var spouseFam: Family? = null 
 
     override fun onCreateContextMenu(menu: ContextMenu, view: View, info: ContextMenu.ContextMenuInfo?) {
         lateinit var personNode: PersonNode
@@ -747,21 +708,21 @@ class DiagramFragment : BaseFragment(R.layout.diagram_fragment) {
         if (item.groupId != 0) return false
         val relatives = arrayOf(getText(R.string.parent), getText(R.string.sibling), getText(R.string.partner), getText(R.string.child))
         val id = item.itemId
-        if (id == -1) { // Diagram for fulcrum child in many families
-            if (person.getParentFamilies(Global.gc).size > 2) // More than two families
+        if (id == -1) { 
+            if (person.getParentFamilies(Global.gc).size > 2) 
                 selectParentFamily(person)
-            else completeSelect(person, if (Global.familyNum == 0) 1 else 0) // Two families
-        } else if (id == 0) { // Person profile
+            else completeSelect(person, if (Global.familyNum == 0) 1 else 0) 
+        } else if (id == 0) { 
             Memory.setLeader(person)
             startActivity(Intent(context, ProfileActivity::class.java))
-        } else if (id == 1) { // Family as child
-            if (personId == Global.indi) { // If fulcrum, opens directly the family
+        } else if (id == 1) { 
+            if (personId == Global.indi) { 
                 Memory.setLeader(parentFam)
                 startActivity(Intent(context, FamilyActivity::class.java))
             } else U.whichParentsToShow(context, person, 2)
-        } else if (id == 2) { // Family as spouse
+        } else if (id == 2) { 
             U.whichSpousesToShow(context, person)
-        } else if (id == 3) { // Link new person
+        } else if (id == 3) { 
             if (Global.settings.expert) {
                 val dialog = NewRelativeDialog(person, parentFam, spouseFam, true, null)
                 dialog.show(requireActivity().supportFragmentManager, null)
@@ -774,7 +735,7 @@ class DiagramFragment : BaseFragment(R.layout.diagram_fragment) {
                     startActivity(intent)
                 }.show()
             }
-        } else if (id == 4) { // Link existing person
+        } else if (id == 4) { 
             if (Global.settings.expert) {
                 val dialog = NewRelativeDialog(person, parentFam, spouseFam, false, this@DiagramFragment)
                 dialog.show(requireActivity().supportFragmentManager, null)
@@ -788,13 +749,11 @@ class DiagramFragment : BaseFragment(R.layout.diagram_fragment) {
                     choosePersonLauncher.launch(intent)
                 }.show()
             }
-        } else if (id == 5) { // Edit
+        } else if (id == 5) { 
             val intent = Intent(context, PersonEditorActivity::class.java)
             intent.putExtra(Extra.PERSON_ID, personId)
             startActivity(intent)
-        } else if (id == 6) { // Unlink
-            /* TODO to be precise we should use FamilyUtil.unlinkRefs(sfr, sr)
-               which removes exactly the single link instead of all links if a person is linked multiple times in the same family */
+        } else if (id == 6) { 
             val modified = ArrayList<Family>()
             if (parentFam != null) {
                 FamilyUtil.unlinkPerson(person, parentFam!!)
@@ -810,7 +769,7 @@ class DiagramFragment : BaseFragment(R.layout.diagram_fragment) {
             ChangeUtil.updateChangeDate(person)
             TreeUtil.save(true, *modifiedArray)
             refreshAll()
-        } else if (id == 7) { // Delete
+        } else if (id == 7) { 
             confirmDelete(context()) {
                 val families = person.delete()
                 refreshAll()
@@ -820,13 +779,12 @@ class DiagramFragment : BaseFragment(R.layout.diagram_fragment) {
         return true
     }
 
-    /** Adds the relative who has been chosen in PersonsFragment. */
     val choosePersonLauncher = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
         if (result.resultCode == AppCompatActivity.RESULT_OK) {
             val data = result.data
             if (data != null) {
                 val modified = PersonEditorActivity.addRelative(
-                    data.getStringExtra(Extra.PERSON_ID), // Corresponds to 'personId', which however is annulled in case of a configuration change
+                    data.getStringExtra(Extra.PERSON_ID), 
                     data.getStringExtra(Extra.RELATIVE_ID),
                     data.getStringExtra(Extra.FAMILY_ID),
                     data.getSerializableExtra(Extra.RELATION) as Relation,
@@ -837,37 +795,28 @@ class DiagramFragment : BaseFragment(R.layout.diagram_fragment) {
         }
     }
 
-    /** Prepares present diagram for export as PNG. */
     private fun generatePng() {
         binding.diagramWheel.root.visibility = View.VISIBLE
-        // Stylizes diagram for print
         printing = true
         for (i in 0 until box.childCount) {
             box.getChildAt(i).invalidate()
         }
         printing = false
-        // Starts the export process
         lifecycleScope.launch(Dispatchers.IO) {
             createBitmap(1F)
         }
     }
 
-    /** Recursively generates a bitmap of acceptable size.
-     * Exports the bitmap to a temporary PNG file and asks where to save it. */
     private suspend fun createBitmap(scale: Float) {
         try {
-            // Creates Bitmap with the scaled dimensions
             val bitmap = Bitmap.createBitmap((box.width * scale).toInt(), (box.height * scale).toInt(), Bitmap.Config.ARGB_8888)
             val canvas = Canvas(bitmap)
-            // Scales also the canvas
             if (scale < 1) {
                 val scaleMatrix = Matrix()
                 scaleMatrix.setScale(scale, scale, 0F, 0F)
                 canvas.setMatrix(scaleMatrix)
             }
-            // Draws the content of the view onto the Bitmap
             box.draw(canvas)
-            // Saves the Bitmap as a PNG file
             val outputStream = FileOutputStream(File(context().cacheDir, "temp"))
             bitmap.compress(Bitmap.CompressFormat.PNG, 100, outputStream)
             outputStream.flush()
@@ -880,28 +829,23 @@ class DiagramFragment : BaseFragment(R.layout.diagram_fragment) {
             else generateFail(error.localizedMessage)
             return
         }
-        // Open SAF to choose where to save the PNG file
         FileUtil.openSaf(Global.settings.openTree, FileType.PNG, savePngLauncher)
     }
 
-    /** Exports the present diagram to a temporary PDF file and asks where to save it. */
     private fun generatePdf() {
         binding.diagramWheel.root.visibility = View.VISIBLE
-        // Stylizes diagram for print
         printing = true
         for (i in 0 until box.childCount) {
             box.getChildAt(i).invalidate()
         }
         printing = false
         lifecycleScope.launch(Dispatchers.IO) {
-            delay(50) // Just to wait for previous invalidate to take effect, especially on single-card diagram
-            // Creates PDF
+            delay(50) 
             val document = PdfDocument()
             val pageInfo = PdfDocument.PageInfo.Builder(box.width, box.height, 1).create()
             val page = document.startPage(pageInfo)
             box.draw(page.canvas)
             document.finishPage(page)
-            // Writes PDF
             try {
                 val outputStream = FileOutputStream(File(context().cacheDir, "temp"))
                 document.writeTo(outputStream)
@@ -915,7 +859,6 @@ class DiagramFragment : BaseFragment(R.layout.diagram_fragment) {
         }
     }
 
-    /** Bad conclusion of previous two functions. */
     private suspend fun generateFail(message: String?) {
         withContext(Dispatchers.Main) {
             message?.let { Toast.makeText(context(), it, Toast.LENGTH_LONG).show() }
@@ -923,12 +866,10 @@ class DiagramFragment : BaseFragment(R.layout.diagram_fragment) {
         }
     }
 
-    /** Copies the temporary PNG file to its final destination. */
     private val savePngLauncher = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) {
         finalizeExport(it, FileType.PNG)
     }
 
-    /** Copies the temporary PDF file to its final destination. */
     private val savePdfLauncher = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) {
         finalizeExport(it, FileType.PDF)
     }
@@ -947,7 +888,7 @@ class DiagramFragment : BaseFragment(R.layout.diagram_fragment) {
                     }
                 }
             } else Toast.makeText(context, R.string.cant_understand_uri, Toast.LENGTH_LONG).show()
-        } // No need to handle RESULT_CANCELED
+        }
         binding.diagramWheel.root.visibility = View.GONE
     }
 }

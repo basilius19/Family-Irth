@@ -208,9 +208,15 @@ public class Settings {
         public int grade;
         public boolean backup;
         public List<Birthday> birthdays;
+        public String path; // Folder path, e.g., "test-cases/basics/"
 
         public Tree(int id, String title, int persons, int generations, String root,
                     TreeSettings settings, List<Share> shares, int grade) {
+            this(id, title, persons, generations, root, settings, shares, grade, null);
+        }
+
+        public Tree(int id, String title, int persons, int generations, String root,
+                    TreeSettings settings, List<Share> shares, int grade, String path) {
             this.id = id;
             this.title = title;
             dirs = new LinkedHashSet<>();
@@ -221,6 +227,7 @@ public class Settings {
             this.settings = settings != null ? settings : new TreeSettings();
             this.shares = shares;
             this.grade = grade;
+            this.path = path;
             backup = true;
             birthdays = new ArrayList<>();
         }

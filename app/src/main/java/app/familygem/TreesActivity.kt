@@ -2,12 +2,14 @@ package app.familygem
 
 import android.content.Intent
 import android.os.Build
+import android.util.Log
 import android.os.Bundle
 import android.view.DragEvent
 import android.view.MenuItem
 import android.view.View
 import android.view.ViewGroup
 import android.widget.Button
+import android.widget.EditText
 import android.widget.FrameLayout
 import android.widget.ImageButton
 import android.widget.ListView
@@ -15,6 +17,7 @@ import android.widget.RelativeLayout
 import android.widget.SimpleAdapter
 import android.widget.TextView
 import android.widget.Toast
+import androidx.activity.OnBackPressedCallback
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.ActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -64,13 +67,14 @@ import java.io.File
 
 /** Second activity visible in the app, listing all available trees. */
 class TreesActivity : AppCompatActivity() {
+    private var currentPath: String? = null // null means root, otherwise ends with /
     private lateinit var treeList: MutableList<Map<String, String>>
     private lateinit var adapter: SimpleAdapter
     private lateinit var bar: Toolbar
     lateinit var progress: ProgressView
     private lateinit var welcome: FabPopup
     private lateinit var exporter: Exporter
-    private var autoOpenedTree = false // To open automatically the tree at startup only once
+    private var autoOpenedTree = false 
     private var draggedTreeId = 0
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -82,18 +86,36 @@ class TreesActivity : AppCompatActivity() {
         welcome = FabPopup(this, findViewById(R.id.fab_box), R.string.tap_add_tree)
         exporter = Exporter(this, progress)
 
+        if (savedInstanceState != null) {
+            autoOpenedTree = savedInstanceState.getBoolean("autoOpenedTree")
+            currentPath = savedInstanceState.getString("currentPath")
+        }
+
+        onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
+            override fun handleOnBackPressed() {
+                if (currentPath != null) {
+                    goUpFolder()
+                } else {
+                    isEnabled = false
+                    onBackPressedDispatcher.onBackPressed()
+                }
+            }
+        })
+
+        lifecycleScope.launch {
+            app.familyirth.TestCasesPopulator.populate()
+            withContext(Main) {
+                updateList()
+            }
+        }
+
         // At very first startup
         val referrer = Global.settings.referrer
         if (referrer != null && referrer == "start") retrieveReferrer()
-        // If in the referrer has been stored a dateID (which will be annulled as soon as used)
         else if (referrer != null && referrer.matches("\\d{14}".toRegex())) {
             showSharedTreeDialog(referrer) {}
-        } // If there are no trees
+        } 
         else if (Global.settings.trees.isEmpty()) welcome.show()
-
-        if (savedInstanceState != null) {
-            autoOpenedTree = savedInstanceState.getBoolean("autoOpenedTree")
-        }
 
         InsetsUtil(listView.rootView) {
             listView.updatePadding(it.left, it.top, it.right, it.bottom + getResources().getDimension(R.dimen.bottom_padding).toInt())
@@ -107,7 +129,6 @@ class TreesActivity : AppCompatActivity() {
         adapter = object : SimpleAdapter(
             this, treeList, R.layout.tree_view, arrayOf("title", "data"), intArrayOf(R.id.tree_title, R.id.tree_data)
         ) {
-            // Returns a view of the tree list
             override fun getView(position: Int, convertView: View?, parent: ViewGroup): View {
                 val treeView = super.getView(position, convertView, parent)
                 val treeLayout = treeView.findViewById<RelativeLayout>(R.id.tree_layout)
@@ -115,72 +136,75 @@ class TreesActivity : AppCompatActivity() {
                 titleView.setTextColor(ResourcesCompat.getColor(resources, R.color.text, null))
                 val detailView = treeLayout.findViewById<TextView>(R.id.tree_data)
                 detailView.setTextColor(ResourcesCompat.getColor(resources, R.color.gray_text, null))
-                val treeId = treeList[position]["id"]!!.toInt()
+                
+                val item = treeList[position]
+                val type = item["type"]
+                val title = item["title"]!!
+                val data = item["data"]!!
+
+                if (type == "folder") {
+                    treeLayout.setBackgroundColor(ResourcesCompat.getColor(resources, R.color.back_element, null))
+                    titleView.text = title
+                    detailView.text = data
+                    treeView.findViewById<ImageButton>(R.id.tree_menu).visibility = View.GONE
+                    
+                    treeView.setOnClickListener {
+                        if (title == "📁 ..") {
+                            goUpFolder()
+                        } else {
+                            val cleanName = title.removePrefix("📁 ")
+                            currentPath = (currentPath ?: "") + cleanName + "/"
+                            updateList()
+                        }
+                    }
+                    return treeView
+                }
+                
+                val treeId = item["id"]!!.toInt()
+                treeView.findViewById<ImageButton>(R.id.tree_menu).visibility = View.VISIBLE
+                
                 val tree = Global.settings.getTree(treeId)
                 val derived = tree.grade == 20
                 val exhausted = tree.grade == 30
+                
                 if (derived) {
                     treeLayout.setBackgroundColor(ResourcesCompat.getColor(resources, R.color.accent_medium, null))
-                    detailView.setTextColor(ResourcesCompat.getColor(resources, R.color.text, null))
-                    treeView.setOnClickListener {
-                        if (!TreeUtil.compareTrees(this@TreesActivity, tree, true)) {
-                            tree.grade = 10 // It is downgraded
-                            Global.settings.save()
-                            updateList()
-                            Toast.makeText(this@TreesActivity, R.string.something_wrong, Toast.LENGTH_LONG).show()
-                        }
-                    }
                 } else if (exhausted) {
                     treeLayout.setBackgroundColor(ResourcesCompat.getColor(resources, R.color.consumed, null))
                     titleView.setTextColor(ResourcesCompat.getColor(resources, R.color.gray_text, null))
-                    treeView.setOnClickListener {
-                        if (!TreeUtil.compareTrees(this@TreesActivity, tree, true)) {
-                            tree.grade = 10 // It is downgraded
-                            Global.settings.save()
-                            updateList()
-                            Toast.makeText(this@TreesActivity, R.string.something_wrong, Toast.LENGTH_LONG).show()
-                        }
-                    }
                 } else {
                     treeLayout.setBackgroundColor(ResourcesCompat.getColor(resources, R.color.back_element, null))
-                    treeView.setOnClickListener {
-                        progress.visibility = View.VISIBLE
-                        if (Global.gc != null && treeId == Global.settings.openTree) { // Tree already opened
-                            startActivity(Intent(this@TreesActivity, MainActivity::class.java))
-                        } else {
-                            lifecycleScope.launch(IO) {
-                                if (TreeUtil.openGedcom(treeId, true))
-                                    startActivity(Intent(this@TreesActivity, MainActivity::class.java))
-                                else withContext(Main) { progress.visibility = View.GONE }
-                            }
-                        }
-                    }
                 }
+
+                treeView.setOnClickListener { openTree(treeId) }
                 treeLayout.visibility = if (treeId == draggedTreeId) View.INVISIBLE else View.VISIBLE
-                // Three dots button
+                
                 treeView.findViewById<ImageButton>(R.id.tree_menu).setOnClickListener { view: View ->
                     val exists = File(filesDir, "$treeId.json").exists()
                     val popup = PopupMenu(this@TreesActivity, view)
                     val menu = popup.menu
                     if (treeId == Global.settings.openTree && Global.shouldSave)
                         menu.add(0, -1, 0, R.string.save)
-                    if (Global.settings.expert && derived || Global.settings.expert && exhausted)
+                    if (Global.settings.expert && (derived || exhausted))
                         menu.add(0, 0, 0, R.string.open)
                     if (!exhausted || Global.settings.expert)
                         menu.add(0, 1, 0, R.string.info)
                     if (!derived && !exhausted || Global.settings.expert)
                         menu.add(0, 2, 0, R.string.rename)
+                    
+                    menu.add(0, 11, 0, "Move to...")
+
                     if (exists && (!derived || Global.settings.expert) && !exhausted)
                         menu.add(0, 3, 0, R.string.media_folders)
                     if (!exhausted)
                         menu.add(0, 4, 0, R.string.find_errors)
-                    if (exists && !derived && !exhausted) // You cannot re-share a tree received back, even if you are an expert
+                    if (exists && !derived && !exhausted) 
                         menu.add(0, 5, 0, R.string.share_tree)
                     if (exists && !derived && !exhausted && Global.settings.expert && Global.settings.trees.size > 1)
                         menu.add(0, 6, 0, R.string.merge_tree)
                     if (exists && !derived && !exhausted && Global.settings.expert && Global.settings.trees.size > 1
-                        && tree.shares != null && tree.grade != 0 // Must be 9 or 10
-                    ) menu.add(0, 7, 0, R.string.compare) // TODO: remove menu item and compare automatically
+                        && tree.shares != null && tree.grade != 0 
+                    ) menu.add(0, 7, 0, R.string.compare)
                     if (exists && Global.settings.expert)
                         menu.add(0, 8, 0, R.string.make_backup)
                     if (exists && Global.settings.expert && !exhausted)
@@ -189,82 +213,13 @@ class TreesActivity : AppCompatActivity() {
                     popup.setOnMenuItemClickListener(MenuItemClickListener(position, treeId))
                     popup.show()
                 }
-                if (Global.settings.trees.size <= 1) return treeView
-                // Dragging tree listeners
-                treeView.setOnLongClickListener { view ->
-                    val dragShadow = View.DragShadowBuilder(view)
-                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N)
-                        view.startDragAndDrop(null, dragShadow, tree, 0)
-                    else view.startDrag(null, dragShadow, tree, 0)
-                    draggedTreeId = treeId
-                    treeLayout.visibility = View.INVISIBLE
-                    true
-                }
-                treeView.setOnDragListener { view, event ->
-                    when (event.action) {
-                        DragEvent.ACTION_DRAG_ENTERED -> {
-                            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
-                                treeLayout.foreground = ResourcesCompat.getDrawable(resources, R.drawable.line_above, null)
-                            }
-                        }
-                        DragEvent.ACTION_DRAG_LOCATION -> {
-                            val touchY = view.top + event.y // Y coordinate of touch event inside the current viewport
-                            if (touchY < listView.top + U.dpToPx(60f)) {
-                                listView.smoothScrollBy(-U.dpToPx(10f), 25)
-                            } else if (touchY > listView.bottom - U.dpToPx(60f)) {
-                                listView.smoothScrollBy(U.dpToPx(10f), 25)
-                            }
-                        }
-                        DragEvent.ACTION_DRAG_EXITED, DragEvent.ACTION_DRAG_ENDED -> {
-                            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
-                                treeLayout.foreground = null
-                            }
-                        }
-                        DragEvent.ACTION_DROP -> {
-                            val draggedTree = event.localState as Settings.Tree
-                            val startPosition = Global.settings.trees.indexOf(draggedTree)
-                            var dropPosition = listView.getPositionForView(view) - listView.headerViewsCount
-                            // Dropped not on itself or on the following one
-                            if (!(startPosition == dropPosition || startPosition == dropPosition - 1)) {
-                                Global.settings.trees.remove(draggedTree)
-                                if (startPosition < dropPosition) dropPosition--
-                                Global.settings.trees.add(dropPosition, draggedTree)
-                                updateList()
-                                Global.settings.save()
-                            }
-                            refreshList()
-                        }
-                    }
-                    true
-                }
+                
                 return treeView
             }
-        }
-        window.decorView.setOnDragListener { _, event ->
-            when (event.action) {
-                DragEvent.ACTION_DROP -> {
-                    // The tree is dropped above or below the list
-                    val draggedTree = event.localState as Settings.Tree
-                    Global.settings.trees.remove(draggedTree)
-                    val dropPosition = if (event.y < bar.bottom) 0 else treeList.size - 1
-                    Global.settings.trees.add(dropPosition, draggedTree)
-                    updateList()
-                    Global.settings.save()
-                    refreshList()
-                }
-                DragEvent.ACTION_DRAG_ENDED -> {
-                    // Refreshes the list dropping a tree everywhere on the screen (also on status bar)
-                    // Called only from API 24+
-                    draggedTreeId = 0
-                    adapter.notifyDataSetChanged()
-                }
-            }
-            true
         }
         listView.adapter = adapter
         updateList()
 
-        // Banner to choose backup folder or to disable backup
         if (Global.settings.backupUri == BackupViewModel.NO_URI && Global.settings.backup && Global.settings.trees.isNotEmpty()) {
             val bannerView = layoutInflater.inflate(R.layout.banner_layout, listView, false)
             bannerView.findViewById<Button>(R.id.banner_choose).setOnClickListener {
@@ -278,7 +233,6 @@ class TreesActivity : AppCompatActivity() {
             listView.addHeaderView(bannerView)
         }
 
-        // Custom toolbar
         bar = Toolbar(this)
         bar.title = getString(R.string.trees)
         bar.inflateMenu(R.menu.trees_menu)
@@ -292,13 +246,11 @@ class TreesActivity : AppCompatActivity() {
         }
         listView.addHeaderView(bar)
 
-        // FAB
         findViewById<View>(R.id.fab).setOnClickListener {
             welcome.hide()
             startActivity(Intent(this, NewTreeActivity::class.java))
         }
 
-        // Automatic load of last opened tree of previous session
         if ((!birthdayNotifyTapped(intent) && !autoOpenedTree && intent.getBooleanExtra(Extra.AUTO_LOAD_TREE, false))
             && Global.settings.openTree > 0
         ) {
@@ -312,15 +264,32 @@ class TreesActivity : AppCompatActivity() {
         }
     }
 
-    /** Refreshes the list until API 23. */
-    private fun refreshList() {
-        if (Build.VERSION.SDK_INT <= Build.VERSION_CODES.M) {
-            draggedTreeId = 0
-            adapter.notifyDataSetChanged()
+    private fun openTree(treeId: Int) {
+        val tree = Global.settings.getTree(treeId) ?: return
+        val derived = tree.grade == 20
+        val exhausted = tree.grade == 30
+
+        if (derived || exhausted) {
+            if (!TreeUtil.compareTrees(this@TreesActivity, tree, true)) {
+                tree.grade = 10 
+                Global.settings.save()
+                updateList()
+                Toast.makeText(this@TreesActivity, R.string.something_wrong, Toast.LENGTH_LONG).show()
+            }
+        } else {
+            progress.visibility = View.VISIBLE
+            if (Global.gc != null && treeId == Global.settings.openTree) { 
+                startActivity(Intent(this@TreesActivity, MainActivity::class.java))
+            } else {
+                lifecycleScope.launch(IO) {
+                    if (TreeUtil.openGedcom(treeId, true))
+                        startActivity(Intent(this@TreesActivity, MainActivity::class.java))
+                    else withContext(Main) { progress.visibility = View.GONE }
+                }
+            }
         }
     }
 
-    /** Displays an AlertDialog that asks to download the shared tree. */
     private fun showSharedTreeDialog(dateId: String, onCancel: () -> Unit) {
         AlertDialog.Builder(this)
             .setTitle(R.string.a_new_tree)
@@ -346,7 +315,6 @@ class TreesActivity : AppCompatActivity() {
         finalizeExport(it, FileType.GEDCOM)
     }
 
-    /** Finalizes the process of exporting a tree. */
     private fun finalizeExport(result: ActivityResult, fileType: FileType) {
         if (result.resultCode == RESULT_OK) {
             val uri = result.data?.data
@@ -354,9 +322,9 @@ class TreesActivity : AppCompatActivity() {
                 progress.visibility = View.VISIBLE
                 lifecycleScope.launch(IO) {
                     val answer = when (fileType) {
-                        FileType.GEDCOM -> exporter.exportGedcom(uri) // GEDCOM file only
-                        FileType.ZIPPED_GEDCOM -> exporter.exportGedcomToZip(uri) // GEDCOM with media in a ZIP file
-                        FileType.ZIP_BACKUP -> exporter.exportZipBackup(null, -1, uri) // ZIP backup
+                        FileType.GEDCOM -> exporter.exportGedcom(uri) 
+                        FileType.ZIPPED_GEDCOM -> exporter.exportGedcomToZip(uri) 
+                        FileType.ZIP_BACKUP -> exporter.exportZipBackup(null, -1, uri) 
                         else -> false
                     }
                     if (answer) Util.toast(exporter.successMessage)
@@ -370,35 +338,35 @@ class TreesActivity : AppCompatActivity() {
     inner class MenuItemClickListener(val position: Int, val treeId: Int) : PopupMenu.OnMenuItemClickListener {
         override fun onMenuItemClick(item: MenuItem): Boolean {
             val id = item.itemId
-            if (id == -1) { // Save
+            if (id == -1) { 
                 GlobalScope.launch(IO) { TreeUtil.saveJson(Global.gc, treeId) }
                 Global.shouldSave = false
-            } else if (id == 0) { // Open a derived tree
+            } else if (id == 0) { 
                 progress.visibility = View.VISIBLE
                 lifecycleScope.launch(IO) {
                     if (TreeUtil.openGedcom(treeId, true))
                         startActivity(Intent(this@TreesActivity, MainActivity::class.java))
                     else withContext(Main) { progress.visibility = View.GONE }
                 }
-            } else if (id == 1) { // Tree info
+            } else if (id == 1) { 
                 val intent = Intent(this@TreesActivity, InfoActivity::class.java)
                 intent.putExtra(Extra.TREE_ID, treeId)
                 startActivity(intent)
-            } else if (id == 2) { // Rename tree
+            } else if (id == 2) { 
                 TreeUtil.renameTree(this@TreesActivity, treeId) { updateList() }
-            } else if (id == 3) { // Media folders
+            } else if (id == 3) { 
                 startActivity(Intent(this@TreesActivity, MediaFoldersActivity::class.java).putExtra(Extra.TREE_ID, treeId))
-            } else if (id == 4) { // Find errors
+            } else if (id == 4) { 
                 progress.visibility = View.VISIBLE
                 lifecycleScope.launch(Default) {
                     if (findErrors(treeId, false) == null)
                         withContext(Main) { progress.visibility = View.GONE }
                 }
-            } else if (id == 5) { // Share tree
+            } else if (id == 5) { 
                 startActivity(Intent(this@TreesActivity, SharingActivity::class.java).putExtra(Extra.TREE_ID, treeId))
-            } else if (id == 6) { // Merge with another tree
+            } else if (id == 6) { 
                 startActivity(Intent(this@TreesActivity, MergeActivity::class.java).putExtra(Extra.TREE_ID, treeId))
-            } else if (id == 7) { // Compare with existing trees
+            } else if (id == 7) { 
                 val tree = Global.settings.getTree(treeId)
                 if (TreeUtil.compareTrees(this@TreesActivity, tree, false)) {
                     tree.grade = 20
@@ -406,13 +374,13 @@ class TreesActivity : AppCompatActivity() {
                     Global.settings.save()
                     updateList()
                 } else Toast.makeText(this@TreesActivity, R.string.no_results, Toast.LENGTH_LONG).show()
-            } else if (id == 8) { // Export ZIP backup
+            } else if (id == 8) { 
                 progress.visibility = View.VISIBLE
                 lifecycleScope.launch(IO) {
                     exporter.openTree(treeId)
                     FileUtil.openSaf(treeId, FileType.ZIP_BACKUP, zipBackupLauncher)
                 }
-            } else if (id == 9) { // Export GEDCOM
+            } else if (id == 9) { 
                 progress.visibility = View.VISIBLE
                 lifecycleScope.launch(IO) {
                     if (exporter.openTree(treeId)) {
@@ -437,11 +405,13 @@ class TreesActivity : AppCompatActivity() {
                         withContext(Main) { progress.visibility = View.GONE }
                     }
                 }
-            } else if (id == 10) { // Delete tree
+            } else if (id == 10) { 
                 Util.confirmDelete(this@TreesActivity) {
                     TreeUtil.deleteTree(treeId)
                     updateList()
                 }
+            } else if (id == 11) {
+                showMoveToDialog(treeId)
             } else {
                 return false
             }
@@ -449,11 +419,8 @@ class TreesActivity : AppCompatActivity() {
         }
     }
 
-    // Since TreesActivity is launchMode=singleTask, onRestart is also called with startActivity (except the first one)
-    // but obviously only if TreesActivity has called onStop (doing it fast only calls onPause)
     override fun onRestart() {
         super.onRestart()
-        // Removes backup banner if needed
         findViewById<FrameLayout>(R.id.banner_layout)?.let { banner ->
             if (Global.settings.backupUri != BackupViewModel.NO_URI || !Global.settings.backup) {
                 findViewById<ListView>(R.id.trees_list).removeHeaderView(banner)
@@ -462,26 +429,88 @@ class TreesActivity : AppCompatActivity() {
         updateList()
     }
 
-    override fun onSaveInstanceState(outState: Bundle) {
-        outState.putBoolean("autoOpenedTree", autoOpenedTree)
-        super.onSaveInstanceState(outState)
+    private fun goUpFolder() {
+        if (currentPath == null) return
+        val parts = currentPath!!.trim('/').split("/")
+        currentPath = if (parts.size <= 1) {
+            null
+        } else {
+            parts.dropLast(1).joinToString("/", postfix = "/")
+        }
+        updateList()
     }
 
-    // By leaving the activity hides the progress wheel
+    private fun showMoveToDialog(treeId: Int) {
+        val tree = Global.settings.getTree(treeId) ?: return
+        val allPaths = mutableSetOf<String>()
+        allPaths.add("/") 
+        Global.settings.trees.forEach { 
+            val p = it.path
+            if (p != null && p.isNotEmpty()) {
+                val parts = p.trim('/').split("/")
+                var accumulated = ""
+                parts.forEach { part ->
+                    accumulated += "$part/"
+                    allPaths.add(accumulated)
+                }
+            }
+        }
+        val sortedPaths = allPaths.toList().sorted()
+        val choices = sortedPaths.toTypedArray()
+        
+        AlertDialog.Builder(this)
+            .setTitle("Move to...")
+            .setItems(choices) { _, which ->
+                val chosen = choices[which]
+                tree.path = if (chosen == "/") null else chosen
+                Global.settings.save()
+                updateList()
+            }
+            .setNeutralButton("New folder") { _, _ ->
+                showNewFolderDialog(tree)
+            }
+            .setNegativeButton(R.string.cancel, null)
+            .show()
+    }
+
+    private fun showNewFolderDialog(tree: Settings.Tree) {
+        val input = EditText(this)
+        input.hint = "Folder name"
+        input.setPadding(50, 20, 50, 20)
+        val container = FrameLayout(this)
+        container.addView(input)
+
+        AlertDialog.Builder(this)
+            .setTitle("New folder")
+            .setView(container)
+            .setPositiveButton(R.string.create) { _, _ ->
+                val name = input.text.toString().trim()
+                if (name.isNotEmpty()) {
+                    tree.path = (currentPath ?: "") + name + "/"
+                    Global.settings.save()
+                    updateList()
+                }
+            }
+            .setNegativeButton(R.string.cancel, null)
+            .show()
+    }
+
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        outState.putBoolean("autoOpenedTree", autoOpenedTree)
+        outState.putString("currentPath", currentPath)
+    }
+
     override fun onStop() {
         super.onStop()
         progress.visibility = View.GONE
     }
 
-    // New intent coming from a tapped notification
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         birthdayNotifyTapped(intent)
     }
 
-    /**
-     * If a birthday notification was tapped, loads the corresponding tree and returns true.
-     */
     private fun birthdayNotifyTapped(intent: Intent): Boolean {
         val treeId = intent.getIntExtra(Notifier.TREE_ID_KEY, 0)
         if (treeId > 0) {
@@ -490,7 +519,7 @@ class TreesActivity : AppCompatActivity() {
                 if (TreeUtil.openGedcom(treeId, true)) {
                     Global.indi = intent.getStringExtra(Notifier.PERSON_ID_KEY)
                     startActivity(Intent(this@TreesActivity, MainActivity::class.java))
-                    Notifier(this@TreesActivity, Global.gc, treeId, Notifier.What.DEFAULT) // Actually deletes present notification
+                    Notifier(this@TreesActivity, Global.gc, treeId, Notifier.What.DEFAULT) 
                 } else withContext(Main) { progress.visibility = View.GONE }
             }
             return true
@@ -498,10 +527,6 @@ class TreesActivity : AppCompatActivity() {
         return false
     }
 
-    /**
-     * Tries to retrieve the dateID from the Play Store in case the app was installed after a sharing.
-     * If finds the dateID proposes to download the shared tree.
-     */
     private fun retrieveReferrer() {
         val client = InstallReferrerClient.newBuilder(this).build()
         client.startConnection(object : InstallReferrerStateListener {
@@ -509,14 +534,12 @@ class TreesActivity : AppCompatActivity() {
                 when (answer) {
                     InstallReferrerClient.InstallReferrerResponse.OK -> try {
                         val details = client.installReferrer
-                        // Normally 'referrer' is a string like "utm_source=google-play&utm_medium=organic"
-                        // But if the app was installed from the link in the share page it will be a dateID like "20191003215337"
                         val referrer = details.installReferrer
-                        if (referrer != null && referrer.matches("\\d{14}".toRegex())) { // It's a dateID
+                        if (referrer != null && referrer.matches("\\d{14}".toRegex())) { 
                             Global.settings.referrer = referrer
                             showSharedTreeDialog(referrer, welcome::show)
-                        } else { // It's anything else
-                            Global.settings.referrer = null // We null it so we won't look for it again
+                        } else { 
+                            Global.settings.referrer = null 
                             welcome.show()
                         }
                         Global.settings.save()
@@ -524,9 +547,9 @@ class TreesActivity : AppCompatActivity() {
                     } catch (e: Exception) {
                         U.toast(e.localizedMessage)
                     }
-                    InstallReferrerClient.InstallReferrerResponse.FEATURE_NOT_SUPPORTED, // Play Store app does not exist on the device or other incorrect answer
-                    InstallReferrerClient.InstallReferrerResponse.SERVICE_UNAVAILABLE -> { // I've never seen this appear
-                        Global.settings.referrer = null // So we never come back here
+                    InstallReferrerClient.InstallReferrerResponse.FEATURE_NOT_SUPPORTED, 
+                    InstallReferrerClient.InstallReferrerResponse.SERVICE_UNAVAILABLE -> { 
+                        Global.settings.referrer = null 
                         Global.settings.save()
                         welcome.show()
                     }
@@ -534,74 +557,107 @@ class TreesActivity : AppCompatActivity() {
             }
 
             override fun onInstallReferrerServiceDisconnected() {
-                // Never seen it appear
                 U.toast("Install Referrer Service Disconnected")
             }
         })
     }
 
     fun updateList() {
+        Log.d("TreesActivity", "updateList: currentPath=$currentPath")
         treeList.clear()
+        
+        if (currentPath != null) {
+            val item = HashMap<String, String>()
+            item["id"] = "-1"
+            item["title"] = "📁 .."
+            item["data"] = "Parent folder"
+            item["type"] = "folder"
+            treeList.add(item)
+        }
+
+        val folders = mutableSetOf<String>()
+        val currentTrees = mutableListOf<Settings.Tree>()
+
         for (tree in Global.settings.trees) {
-            val item: MutableMap<String, String> = HashMap(3)
+            val treePath = tree.path
+            if (currentPath == null) {
+                if (treePath == null || treePath.isEmpty()) {
+                    currentTrees.add(tree)
+                } else {
+                    val rootFolder = treePath.split("/")[0]
+                    folders.add(rootFolder)
+                }
+            } else {
+                if (treePath != null && treePath.startsWith(currentPath!!)) {
+                    val subPath = treePath.substring(currentPath!!.length)
+                    if (subPath.isEmpty()) {
+                        currentTrees.add(tree)
+                    } else {
+                        val subFolder = subPath.split("/")[0]
+                        folders.add(subFolder)
+                    }
+                }
+            }
+        }
+
+        for (folder in folders.sorted()) {
+            val item = HashMap<String, String>()
+            item["id"] = "-2"
+            item["title"] = "📁 $folder"
+            item["data"] = "Folder"
+            item["type"] = "folder"
+            treeList.add(item)
+        }
+
+        for (tree in currentTrees) {
+            val item: MutableMap<String, String> = HashMap(4)
             item["id"] = tree.id.toString()
             item["title"] = tree.title
-            // If GEDCOM is already open, updates the data
             if (Global.gc != null && Global.settings.openTree == tree.id)
                 TreeUtil.refreshData(Global.gc, tree)
             item["data"] = tree.getBasicData()
+            item["type"] = "tree"
             treeList.add(item)
         }
         adapter.notifyDataSetChanged()
     }
 
-    /** List of error messages with occurrence count. */
     private var errorList: LinkedHashMap<String, Int> = LinkedHashMap()
 
-    /**
-     * Looks for some errors in a tree.
-     * @param correct Fix the errors or add error messages to [errorList]
-     * @return The fixed GEDCOM or null
-     */
     suspend fun findErrors(treeId: Int, correct: Boolean): Gedcom? {
         errorList.clear()
         val gedcom = if (Global.shouldSave && treeId == Global.settings.openTree && Global.gc != null) Global.gc
         else TreeUtil.readJson(treeId) ?: return null
 
-        // Root in settings
         val tree = Global.settings.getTree(treeId)
         val root = gedcom.getPerson(tree.root)
-        // Root points to a non-existent person
         if (tree.root != null && root == null) {
             if (gedcom.people.isNotEmpty()) {
                 if (correct) {
                     tree.root = TreeUtil.findRootId(gedcom)
                     Global.settings.save()
                 } else addError("Missing root person")
-            } else { // Tree without persons
+            } else { 
                 if (correct) {
                     tree.root = null
                     Global.settings.save()
                 } else addError("Root without people")
             }
         }
-        // Or a root is not indicated in settings even though there are people in the tree
         if (root == null && gedcom.people.isNotEmpty()) {
             if (correct) {
                 tree.root = TreeUtil.findRootId(gedcom)
                 Global.settings.save()
             } else addError("Root not defined")
         }
-        // Or in settings there is a share root that doesn't exist
         val shareRoot = gedcom.getPerson(tree.shareRoot)
         if (tree.shareRoot != null && shareRoot == null) {
             if (correct) {
-                tree.shareRoot = null // Just deletes it
+                tree.shareRoot = null 
                 Global.settings.save()
             } else addError("Missing share root person")
         }
 
-        // Null IDs
         gedcom.people.filter { it.id == null }.forEach {
             if (correct) it.id = U.newID(gedcom, Person::class.java)
             else addError("INDI without ID")
@@ -631,7 +687,6 @@ class TreesActivity : AppCompatActivity() {
             else addError("SUBM without ID")
         }
 
-        // Duplicated IDs
         val doneIds: MutableSet<String> = mutableSetOf()
         gedcom.people.filterNot { it.id == null }.filter { person -> gedcom.people.count { it.id == person.id } > 1 }
             .filterNot { doneIds.add(it.id) }.forEach {
@@ -675,10 +730,8 @@ class TreesActivity : AppCompatActivity() {
                 else addError("Multiple SUBM with ID ${it.id}")
             }
 
-        // After modification of IDs it's necessary to refresh the indexes
         if (correct) gedcom.createIndexes()
 
-        // Empty families
         val familyIterator = gedcom.families.iterator()
         while (familyIterator.hasNext()) {
             val family = familyIterator.next()
@@ -688,19 +741,14 @@ class TreesActivity : AppCompatActivity() {
                 val members = family.husbandRefs.size + family.wifeRefs.size + family.childRefs.size
                 if (members <= 1) {
                     if (correct) familyIterator.remove()
-                    // This will leave in persons broken references to this family
-                    // but later these references will be deleted too
                     else addError(if (members == 0) "${family.id} is empty family" else "${family.id} is single-member family")
                 }
             }
         }
-        // Silently deletes empty list of families
         if (gedcom.families.isEmpty() && correct) gedcom.families = null
 
-        // References from persons to families
         gedcom.people.forEach { person ->
             val personId = person.id
-            // References from a person towards parent families
             val pfrIterator = person.parentFamilyRefs.iterator()
             while (pfrIterator.hasNext()) {
                 val familyId = pfrIterator.next().ref
@@ -725,11 +773,9 @@ class TreesActivity : AppCompatActivity() {
                     }
                 }
             }
-            // Removes empty list of parent family refs
             if (person.parentFamilyRefs.isEmpty() && correct) {
                 person.parentFamilyRefs = null
             }
-            // References from a person towards spouse families
             val sfrIterator = person.spouseFamilyRefs.iterator()
             while (sfrIterator.hasNext()) {
                 val familyId = sfrIterator.next().ref
@@ -755,13 +801,10 @@ class TreesActivity : AppCompatActivity() {
                     }
                 }
             }
-            // Removes empty list of spouse family refs
             if (person.spouseFamilyRefs.isEmpty() && correct) {
                 person.spouseFamilyRefs = null
             }
 
-            // References to non-existent media, or multiple media with same ID
-            // TODO: it's for a person only, it should be done maybe with a Visitor for every other record
             val mediaIterator = person.mediaRefs.iterator()
             while (mediaIterator.hasNext()) {
                 val mediaId = mediaIterator.next().ref
@@ -775,10 +818,8 @@ class TreesActivity : AppCompatActivity() {
                 }
             }
         }
-        // References from each family to the persons belonging to it
         gedcom.families.forEach { family ->
             val familyId = family.id
-            // Husbands refs
             val husbandIterator = family.husbandRefs.iterator()
             while (husbandIterator.hasNext()) {
                 val husbandId = husbandIterator.next().ref
@@ -803,11 +844,9 @@ class TreesActivity : AppCompatActivity() {
                     }
                 }
             }
-            // Removes empty list of husband refs
             if (family.husbandRefs.isEmpty() && correct) {
                 family.husbandRefs = null
             }
-            // Wives refs
             val wifeIterator = family.wifeRefs.iterator()
             while (wifeIterator.hasNext()) {
                 val wifeId = wifeIterator.next().ref
@@ -832,14 +871,11 @@ class TreesActivity : AppCompatActivity() {
                     }
                 }
             }
-            // Removes empty list of wife refs
             if (family.wifeRefs.isEmpty() && correct) {
                 family.wifeRefs = null
             }
-            // Updates husband and wife roles
             val errors = FamilyUtil.updateSpouseRoles(family, gedcom, correct)
             if (!correct) errors.forEach { addError(it) }
-            // Children refs
             val childIterator = family.childRefs.iterator()
             while (childIterator.hasNext()) {
                 val childId = childIterator.next().ref
@@ -864,13 +900,11 @@ class TreesActivity : AppCompatActivity() {
                     }
                 }
             }
-            // Remove empty list of child refs
             if (family.childRefs.isEmpty() && correct) {
                 family.childRefs = null
             }
         }
 
-        // Adds a 'TYPE' tag to name types that don't have it
         gedcom.people.forEach { person ->
             person.names.forEach {
                 if (it.type != null && it.typeTag == null) {
@@ -880,7 +914,6 @@ class TreesActivity : AppCompatActivity() {
             }
         }
 
-        // Adds a 'FILE' tag to media that don't have it
         val mediaList = MediaList(gedcom)
         gedcom.accept(mediaList)
         mediaList.list.forEach {
@@ -890,7 +923,6 @@ class TreesActivity : AppCompatActivity() {
             }
         }
 
-        // Completes the process
         if (!correct) {
             val dialog = AlertDialog.Builder(this)
             val total = errorList.values.sum()
@@ -912,10 +944,10 @@ class TreesActivity : AppCompatActivity() {
                         val correctGedcom = findErrors(treeId, true)
                         if (correctGedcom != null) {
                             TreeUtil.saveJson(correctGedcom, treeId)
-                            Global.shouldSave = false // Just in case
+                            Global.shouldSave = false 
                             if (treeId == Global.settings.openTree && Global.gc != null) Global.gc = correctGedcom
-                            else Global.gc = null // Resets it to reload corrected
-                            findErrors(treeId, false) // Restart process to display the result
+                            else Global.gc = null 
+                            findErrors(treeId, false)
                             withContext(Main) { updateList() }
                         }
                     }
