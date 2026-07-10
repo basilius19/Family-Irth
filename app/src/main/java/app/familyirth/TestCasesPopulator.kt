@@ -13,14 +13,10 @@ object TestCasesPopulator {
     suspend fun populate() = withContext(Dispatchers.IO) {
         Log.d("TestCasesPopulator", "Starting population")
         val basicsPath = "test-cases/basics/"
+        val almwareethPath = "test-cases/almwareeth/"
         
-        val registeredCount = Global.settings.trees.count { it.path == basicsPath }
-        if (registeredCount >= 134) {
-            Log.d("TestCasesPopulator", "Folder already fully populated")
-            return@withContext
-        }
-
-        val cases = listOf(
+        // 1. Basics Cases (ilmsummit.org)
+        val basicsCases = listOf(
             "Wife 1, Son 1",
             "Husband 1, Mother 1, MaternalBrother 1, FullUncle 1",
             "Daughter 1, FullSister 2",
@@ -157,25 +153,175 @@ object TestCasesPopulator {
             "Husband 1, Mother 1, GrandFather 1, FullSister 1"
         )
 
-        cases.forEachIndexed { index, heirsDesc ->
+        basicsCases.forEachIndexed { index, heirsDesc ->
             val id = index + 1
-            val treeId = 20000 + id
-            
+            val treeId = 30000 + id
             if (Global.settings.getTree(treeId) == null) {
                 val title = "#$id ($heirsDesc)"
                 val gedcom = buildGedcom(heirsDesc)
-                val tree = Settings.Tree(treeId, title, gedcom.people.size, 1, "I1", null, null, 0, basicsPath)
-                withContext(Dispatchers.Main) {
-                    Global.settings.addTree(tree)
-                }
+                val tree = Settings.Tree(treeId, title, gedcom.people.size, 1, "I1", null, null, 0, basicsPath, null)
+                withContext(Dispatchers.Main) { Global.settings.addTree(tree) }
                 TreeUtil.saveJson(gedcom, treeId, false)
             }
+        }
+
+        // 2. Almwareeth Cases (Sync with almwareeth.com)
+        val almCases = listOf(
+            Pair("Mother 1, GrandDaughter 3, FullUncle 2", "https://almwareeth.com/masaala/ng5w0l7s"),
+            Pair("Husband 1, Mother 1, FullBrother 1, MaternalBrother 2", "https://almwareeth.com/masaala/mushtarakah"),
+            Pair("Wife 1, Mother 1, Father 1", "https://almwareeth.com/masaala/umariyyah_wife"),
+            Pair("Husband 1, Mother 1, Father 1", "https://almwareeth.com/masaala/umariyyah_husband")
+        )
+
+        almCases.forEachIndexed { index, (heirsDesc, url) ->
+            val treeId = 40000 + index + 1
+            if (Global.settings.getTree(treeId) == null) {
+                val title = "Almwareeth #${index + 1} ($heirsDesc)"
+                val gedcom = buildGedcom(heirsDesc)
+                val tree = Settings.Tree(treeId, title, gedcom.people.size, 1, "I1", null, null, 0, almwareethPath, url)
+                withContext(Dispatchers.Main) { Global.settings.addTree(tree) }
+                TreeUtil.saveJson(gedcom, treeId, false)
+            }
+        }
+
+        // 3. FULL Case
+        val fullTreeId = 50000
+        if (Global.settings.getTree(fullTreeId) == null) {
+            val title = "FULL Test Case"
+            val gedcom = buildFullGedcom()
+            val tree = Settings.Tree(fullTreeId, title, gedcom.people.size, 1, "I1", null, null, 0, "test-cases/", null)
+            withContext(Dispatchers.Main) { Global.settings.addTree(tree) }
+            TreeUtil.saveJson(gedcom, fullTreeId, false)
         }
 
         withContext(Dispatchers.Main) {
             Global.settings.save()
         }
         Log.d("TestCasesPopulator", "Population finished")
+    }
+
+    private fun buildFullGedcom(): Gedcom {
+        val gc = Gedcom()
+        var nextIdNum = 2
+        fun nextId() = "I${nextIdNum++}"
+        fun nextFamId() = "F${nextIdNum++}"
+
+        fun createPerson(name: String, sex: String, dead: Boolean = false): Person {
+            val p = Person().apply {
+                id = nextId()
+                addName(Name().apply { value = name })
+                addEventFact(EventFact().apply { tag = "SEX"; value = sex })
+                if (dead) addEventFact(EventFact().apply { tag = "DEAT"; value = "Y" })
+            }
+            gc.addPerson(p)
+            return p
+        }
+
+        fun createFamily(husb: Person?, wife: Person?, children: List<Person> = emptyList()): Family {
+            val fam = Family().apply {
+                id = nextFamId()
+                husb?.let { addHusband(SpouseRef().apply { ref = it.id }); it.addSpouseFamilyRef(SpouseFamilyRef().apply { ref = id }) }
+                wife?.let { addWife(SpouseRef().apply { ref = it.id }); it.addSpouseFamilyRef(SpouseFamilyRef().apply { ref = id }) }
+                children.forEach { 
+                    addChild(ChildRef().apply { ref = it.id })
+                    it.addParentFamilyRef(ParentFamilyRef().apply { ref = id })
+                }
+            }
+            gc.addFamily(fam)
+            return fam
+        }
+
+        // 1. Deceased
+        val deceased = Person().apply {
+            id = "I1"
+            addName(Name().apply { value = "Mari (Défunt)" })
+            addEventFact(EventFact().apply { tag = "SEX"; value = "M" })
+            addEventFact(EventFact().apply { tag = "DEAT"; value = "Y" })
+        }
+        gc.addPerson(deceased)
+
+        // 2. 4 Wives and children
+        for (w in 1..4) {
+            val wife = createPerson("Epouse $w", "F")
+            val children = mutableListOf<Person>()
+            for (s in 1..2) children.add(createPerson("Fils $s de W$w", "M"))
+            for (d in 1..2) children.add(createPerson("Fille $d de W$w", "F"))
+            createFamily(deceased, wife, children)
+
+            if (w == 1) {
+                // Descendants of Wife 1 (2 more generations)
+                children.forEach { child ->
+                    val cChildren = mutableListOf<Person>()
+                    for (s2 in 1..2) cChildren.add(createPerson("Petit-fils $s2 de ${child.names[0].value}", "M"))
+                    for (d2 in 1..2) cChildren.add(createPerson("Petite-fille $d2 de ${child.names[0].value}", "F"))
+                    val fam = if (child.sex.isMale()) createFamily(child, null, cChildren) else createFamily(null, child, cChildren)
+                    
+                    cChildren.forEach { gchild ->
+                        val gcChildren = mutableListOf<Person>()
+                        for (s3 in 1..2) gcChildren.add(createPerson("Arrière-petit-fils $s3 de ${child.names[0].value}", "M"))
+                        for (d3 in 1..2) gcChildren.add(createPerson("Arrière-petite-fille $d3 de ${child.names[0].value}", "F"))
+                        if (gchild.sex.isMale()) createFamily(gchild, null, gcChildren) else createFamily(null, gchild, gcChildren)
+                    }
+                }
+            }
+        }
+
+        // 3. Ancestors and Siblings for Husband and Wife 1
+        fun buildAncestorsAndSiblings(root: Person, prefix: String) {
+            // 5 generations of ancestors (paternal line)
+            var current = root
+            for (g in 1..5) {
+                val father = createPerson("Père G$g de $prefix", "M", dead = true)
+                val mother = createPerson("Mère G$g de $prefix", "F", dead = true)
+                createFamily(father, mother, listOf(current))
+                
+                if (g == 1) {
+                    // Siblings of root (at G1)
+                    val siblings = mutableListOf<Person>()
+                    // Full
+                    for (i in 1..2) siblings.add(createPerson("Frère germain $i de $prefix", "M"))
+                    for (i in 1..2) siblings.add(createPerson("Sœur germaine $i de $prefix", "F"))
+                    createFamily(father, mother, siblings)
+                    
+                    // Consanguine
+                    val otherWife = createPerson("Autre épouse du père de $prefix", "F", dead = true)
+                    val consSibs = mutableListOf<Person>()
+                    for (i in 1..2) consSibs.add(createPerson("Frère consanguin $i de $prefix", "M"))
+                    for (i in 1..2) consSibs.add(createPerson("Sœur consanguine $i de $prefix", "F"))
+                    createFamily(father, otherWife, consSibs)
+                    
+                    // Uterine
+                    val otherHusband = createPerson("Autre mari de la mère de $prefix", "M", dead = true)
+                    val uterSibs = mutableListOf<Person>()
+                    for (i in 1..2) uterSibs.add(createPerson("Frère utérin $i de $prefix", "M"))
+                    for (i in 1..2) uterSibs.add(createPerson("Sœur utérine $i de $prefix", "F"))
+                    createFamily(otherHusband, mother, uterSibs)
+                    
+                    // All siblings have 2+2 on 2 generations
+                    (siblings + consSibs + uterSibs).forEach { sib ->
+                        val sChildren = mutableListOf<Person>()
+                        for (i in 1..2) sChildren.add(createPerson("Neveu $i de $prefix (via ${sib.names[0].value})", "M"))
+                        for (i in 1..2) sChildren.add(createPerson("Nièce $i de $prefix (via ${sib.names[0].value})", "F"))
+                        val famS = if (sib.sex.isMale()) createFamily(sib, null, sChildren) else createFamily(null, sib, sChildren)
+                        
+                        sChildren.forEach { neph ->
+                            val nChildren = mutableListOf<Person>()
+                            for (i in 1..2) nChildren.add(createPerson("Enfant $i de ${neph.names[0].value}", "M"))
+                            for (i in 1..2) nChildren.add(createPerson("Enfant $i de ${neph.names[0].value}", "F"))
+                            if (neph.sex.isMale()) createFamily(neph, null, nChildren) else createFamily(null, neph, nChildren)
+                        }
+                    }
+                }
+                current = father
+            }
+        }
+
+        buildAncestorsAndSiblings(deceased, "Mari")
+        val wife1 = gc.people.find { it.names[0].value == "Epouse 1" }
+        if (wife1 != null) buildAncestorsAndSiblings(wife1, "W1")
+
+        gc.createIndexes()
+        return gc
     }
 
     private fun buildGedcom(heirsDesc: String): Gedcom {
@@ -199,7 +345,7 @@ object TestCasesPopulator {
             if (parts.size == 2) Pair(parts[0], parts[1].toInt()) else Pair(parts[0], 1)
         }
 
-        var nextPersonId = 2
+        var nextPersonId = 10
         fun nextId() = "I${nextPersonId++}"
         fun nextFamId() = "F${nextPersonId}"
 
@@ -211,13 +357,23 @@ object TestCasesPopulator {
             if (gc.people.none { it.id == fatherId }) {
                 val f = Person().apply {
                     id = fatherId
-                    addName(Name().apply { value = "Père" })
+                    addName(Name().apply { value = "Père (Mort)" })
                     addEventFact(EventFact().apply { tag = "SEX"; value = "M" })
+                    if (!heirsDesc.contains("Father")) {
+                        addEventFact(EventFact().apply { tag = "DEAT"; value = "Y" })
+                    } else {
+                        addName(Name().apply { value = "Père 1" }) // Override if alive
+                    }
                 }
                 val m = Person().apply {
                     id = motherId
-                    addName(Name().apply { value = "Mère" })
+                    addName(Name().apply { value = "Mère (Morte)" })
                     addEventFact(EventFact().apply { tag = "SEX"; value = "F" })
+                    if (!heirsDesc.contains("Mother")) {
+                        addEventFact(EventFact().apply { tag = "DEAT"; value = "Y" })
+                    } else {
+                        addName(Name().apply { value = "Mère 1" }) // Override if alive
+                    }
                 }
                 gc.addPerson(f)
                 gc.addPerson(m)
@@ -254,8 +410,7 @@ object TestCasesPopulator {
 
         heirs.forEach { (type, count) ->
             for (i in 1..count) {
-                val name = "$type $i"
-                val frName = translateToFrench(name)
+                val frName = translateToFrench("$type $i")
                 
                 when (type) {
                     "Wife", "Husband" -> {
@@ -280,8 +435,9 @@ object TestCasesPopulator {
                             val psId = nextId()
                             val placeholderSpouse = Person().apply {
                                 id = psId
-                                addName(Name().apply { value = if (isFemale) "Epoux" else "Epouse" })
+                                addName(Name().apply { value = if (isFemale) "Epoux (Mort)" else "Epouse (Morte)" })
                                 addEventFact(EventFact().apply { tag = "SEX"; value = if (isFemale) "M" else "F" })
+                                addEventFact(EventFact().apply { tag = "DEAT"; value = "Y" })
                             }
                             gc.addPerson(placeholderSpouse)
                             createSpouseFamily(psId)
@@ -346,13 +502,14 @@ object TestCasesPopulator {
                             val cId = nextId()
                             val c = Person().apply {
                                 id = cId
-                                addName(Name().apply { value = "Fils" })
+                                addName(Name().apply { value = "Fils (Mort)" })
                                 addEventFact(EventFact().apply { tag = "SEX"; value = "M" })
+                                addEventFact(EventFact().apply { tag = "DEAT"; value = "Y" })
                             }
                             gc.addPerson(c)
                             if (spouseFamilies.isEmpty()) {
                                 val psId = nextId()
-                                val ps = Person().apply { id = psId; addName(Name().apply { value = "Epouse" }); addEventFact(EventFact().apply { tag = "SEX"; value = "F" }) }
+                                val ps = Person().apply { id = psId; addName(Name().apply { value = "Epouse (Morte)" }); addEventFact(EventFact().apply { tag = "SEX"; value = "F" }); addEventFact(EventFact().apply { tag = "DEAT"; value = "Y" }) }
                                 gc.addPerson(ps)
                                 createSpouseFamily(psId)
                             }
@@ -381,8 +538,8 @@ object TestCasesPopulator {
                         ensureParents()
                         val gfId = nextId()
                         val gmId = nextId()
-                        val gfather = Person().apply { id = gfId; addName(Name().apply { value = "Grand-père" }); addEventFact(EventFact().apply { tag = "SEX"; value = "M" }) }
-                        val gmother = Person().apply { id = gmId; addName(Name().apply { value = "Grand-mère" }); addEventFact(EventFact().apply { tag = "SEX"; value = "F" }) }
+                        val gfather = Person().apply { id = gfId; addName(Name().apply { value = "Grand-père (Mort)" }); addEventFact(EventFact().apply { tag = "SEX"; value = "M" }); addEventFact(EventFact().apply { tag = "DEAT"; value = "Y" }) }
+                        val gmother = Person().apply { id = gmId; addName(Name().apply { value = "Grand-mère (Morte)" }); addEventFact(EventFact().apply { tag = "SEX"; value = "F" }); addEventFact(EventFact().apply { tag = "DEAT"; value = "Y" }) }
                         gc.addPerson(gfather)
                         gc.addPerson(gmother)
                         val gfamId = nextFamId()
@@ -460,14 +617,14 @@ object TestCasesPopulator {
             .replace("MaternalSister", "Sœur utérine")
             .replace("FullBrother", "Frère germain")
             .replace("FullSister", "Sœur germaine")
-            .replace("GrandDaughter", "Petite-fille")
+            .replace("GrandDaughter", "Petite-fille (fille du fils)")
             .replace("PaternalNephew", "Neveu consanguin")
             .replace("FullCousin", "Cousin germain")
             .replace("PaternalCousin", "Cousin consanguin")
-            .replace("FullUncle", "Oncle paternel")
+            .replace("FullUncle", "Oncle germain")
             .replace("FullNephew", "Neveu germain")
             .replace("GrandFather", "Grand-père")
-            .replace("GrandSon", "Petit-fils")
+            .replace("GrandSon", "Petit-fils (fils du fils)")
             .replace("Daughter", "Fille")
             .replace("Husband", "Epoux")
             .replace("Mother", "Mère")

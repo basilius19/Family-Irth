@@ -1,539 +1,829 @@
 package app.familyirth.engine
 
+import app.familygem.U
+import org.folg.gedcom.model.*
+import org.folg.gedcom.model.Family
 import org.folg.gedcom.model.Gedcom
 import org.folg.gedcom.model.Person
-import app.familygem.U
-import app.familygem.util.getSpouses
-import app.familygem.util.sex
 
-class InheritanceCalculator(val gedcom: Gedcom) {
+class InheritanceCalculator(val gedcom: Gedcom, val madhhab: String = "joumhour") {
 
     enum class HeirRole {
-        HUSBAND, WIFE, FATHER, MOTHER, SON, DAUGHTER,
-        FULL_BROTHER, FULL_SISTER,
-        CONSANGUINE_BROTHER, CONSANGUINE_SISTER,
-        UTERINE_BROTHER, UTERINE_SISTER,
-        DISTANT_RELATIVE
+        HUSBAND, WIFE, FATHER, MOTHER, SON, DAUGHTER, SON_DESCENDANT,
+        PATERNAL_GRANDFATHER, GRANDMOTHER,
+        FULL_BROTHER, FULL_SISTER, CONSANGUINE_BROTHER, CONSANGUINE_SISTER, UTERINE_BROTHER, UTERINE_SISTER,
+        BROTHER_DESCENDANT, PATERNAL_UNCLE, PATERNAL_UNCLE_DESCENDANT, DISTANT_RELATIVE
     }
 
-    data class Heir(
+    class Heir(
         val person: Person,
         val role: HeirRole,
+        val gender: String,
+        val distance: Int,
         var share: Fraction = Fraction(0, 1),
         var isAsabah: Boolean = false,
         var isMahjub: Boolean = false,
-        var groupId: Int = -1 // To identify heirs sharing the same part (e.g. wives, daughters)
+        var blocker: Heir? = null,
+        var groupId: Int = -1,
+        var explanation: String = "",
+        var isFull: Boolean = true,
+        var isPaternal: Boolean = true,
+        var isMaternal: Boolean = false
     )
 
-    data class Fraction(val numerator: Long, val denominator: Long) {
+    class Fraction(val numerator: Long, val denominator: Long) {
         fun add(other: Fraction): Fraction {
-            val commonDenominator = lcm(this.denominator, other.denominator)
-            val newNumerator = this.numerator * (commonDenominator / this.denominator) +
-                               other.numerator * (commonDenominator / other.denominator)
-            return Fraction(newNumerator, commonDenominator).simplify()
+            val common = lcm(denominator, other.denominator)
+            if (common == 0L) return this
+            val res = Fraction(numerator * (common / denominator) + other.numerator * (common / other.denominator), common)
+            return res.simplify()
         }
 
         fun simplify(): Fraction {
             if (numerator == 0L) return Fraction(0, 1)
-            val common = gcd(Math.abs(numerator), Math.abs(denominator))
+            val common = gcd(kotlin.math.abs(numerator), kotlin.math.abs(denominator))
             return Fraction(numerator / common, denominator / common)
         }
 
+        override fun toString(): String = "$numerator/$denominator"
+
         companion object {
             fun gcd(a: Long, b: Long): Long = if (b == 0L) a else gcd(b, a % b)
-            fun lcm(a: Long, b: Long): Long = if (a == 0L || b == 0L) 0L else Math.abs(a * b) / gcd(a, b)
+            fun lcm(a: Long, b: Long): Long {
+                if (a == 0L || b == 0L) return 0L
+                return kotlin.math.abs(a * b) / gcd(a, b)
+            }
         }
     }
 
     enum class StepType { ASL, AWL, RADD, ASABAH, TASHIH }
 
-    data class CalculationStep(
+    class CalculationStep(
         val type: StepType,
         val base: Long,
         val heirParts: Map<Person, Long>,
         val multiplier: Long = 1,
-        val originalBase: Long = 0 // For showing ~~6~~ 7
+        val originalBase: Long = 0
     )
 
-    data class CalculationResult(
-        val steps: List<CalculationStep>,
-        val heirs: List<HeirShare>
+    class CalculationResult(
+        val heirs: List<HeirShare>,
+        val steps: List<CalculationStep>
     )
 
-    data class HeirShare(
+    class HeirShare(
         val person: Person,
         val role: HeirRole,
-        val label: String, // "1/2", "Residue", "Mahjub"
+        val label: String,
         val partInAsl: Long,
         val finalPart: Long,
         val finalBase: Long,
         val groupId: Int,
-        val explanation: String = ""
+        val explanation: String
     )
 
     fun calculate(deceased: Person): CalculationResult {
-        val heirs = identifyHeirs(deceased)
-        val hasChildren = heirs.any { it.role == HeirRole.SON || it.role == HeirRole.DAUGHTER }
-        val steps = mutableListOf<CalculationStep>()
-
-        // 1. Initial Fixed Shares
-        assignFixedShares(heirs, hasChildren)
+        val heirs = identifyAllHeirs(deceased)
+        val hasChildren = heirs.any { (it.role == HeirRole.SON || it.role == HeirRole.DAUGHTER || it.role == HeirRole.SON_DESCENDANT) && !it.isMahjub }
         
-        // Grouping logic for display
+        // 1. Apply Blocking Rules
+        applyExclusionRules(heirs, hasChildren)
+
+        // 2. Initial Fixed Shares (GROUP level shares)
+        assignFixedShares(heirs, hasChildren)
         assignGroups(heirs)
 
-        // Calculate initial Asl using standard group denominators
-        var asl = 1L
-        heirs.forEach {
-            val f = getOriginalFixedShare(it, hasChildren, heirs)
-            if (f.numerator > 0) asl = Fraction.lcm(asl, f.denominator)
+        val livingHeirs = heirs.filter { !it.isMahjub }
+
+        // Initial Asl (LCD of all denominators of fixed shares)
+        var originalAsl = 1L
+        livingHeirs.filter { it.share.numerator > 0 }.forEach {
+            originalAsl = Fraction.lcm(originalAsl, it.share.denominator)
         }
+        if (originalAsl == 0L) originalAsl = 1L
+
+        // Calculate parts based on originalAsl
+        var totalFixedPartsOnOriginalAsl = 0L
+        val partsOnOriginalAsl = mutableMapOf<Person, Long>() // individual or group-representative parts
+        val accountedGroups = mutableSetOf<Int>()
         
-        // Associate individual parts for the ASL step
-        val aslParts = heirs.associate { h ->
-            val f = getOriginalFixedShare(h, hasChildren, heirs)
-            val totalGroupPart = if (f.numerator > 0) (f.numerator * (asl / f.denominator)) else 0L
-            h.person to totalGroupPart / groupHeirCountInternal(heirs, h.groupId)
-        }
-        steps.add(CalculationStep(StepType.ASL, asl, aslParts))
-
-        // 2. Handle Awl / Radd / Asabah
-        var totalFixed = Fraction(0, 1)
-        heirs.forEach { totalFixed = totalFixed.add(it.share) }
-
-        if (totalFixed.numerator > totalFixed.denominator) {
-            val oldAsl = asl
-            asl = totalFixed.numerator
-            heirs.forEach { it.share = Fraction(it.share.numerator * (oldAsl / it.share.denominator), asl) }
-            steps.add(CalculationStep(StepType.AWL, asl, heirs.associate { it.person to it.share.numerator }, originalBase = oldAsl))
-        } else if (totalFixed.numerator < totalFixed.denominator) {
-            val hasAsabah = checkAsabahPresence(heirs, hasChildren)
-            if (hasAsabah) {
-                distributeAsabahLogic(heirs, totalFixed, hasChildren)
-                // Base remains same, parts are updated
-                val asabahParts = heirs.associate { h ->
-                    // Ensure the denominator of share is compatible with asl
-                    val common = Fraction.lcm(asl, h.share.denominator)
-                    if (common > asl) asl = common
-                    h.person to 0L // Placeholder, updated below
+        livingHeirs.forEach { h ->
+            if (h.share.numerator > 0) {
+                val p = h.share.numerator * (originalAsl / h.share.denominator)
+                partsOnOriginalAsl[h.person] = p
+                if (h.groupId == -1 || h.groupId !in accountedGroups) {
+                    totalFixedPartsOnOriginalAsl += p
+                    if (h.groupId != -1) accountedGroups.add(h.groupId)
                 }
-                val realAsabahParts = heirs.associate { h ->
-                    h.person to (h.share.numerator * (asl / h.share.denominator))
-                }
-                steps.add(CalculationStep(StepType.ASABAH, asl, realAsabahParts))
             } else {
-                val oldAsl = asl
-                val raddResult = handleRadd(heirs, totalFixed, hasChildren)
-                asl = raddResult.base
-                val isSimpleRadd = heirs.none { it.role == HeirRole.HUSBAND || it.role == HeirRole.WIFE }
-                steps.add(CalculationStep(StepType.RADD, asl, raddResult.heirParts, originalBase = if (isSimpleRadd && asl != oldAsl) oldAsl else 0L))
-                heirs.forEach { h -> 
-                    val p = raddResult.heirParts[h.person] ?: 0L
-                    h.share = Fraction(p, asl)
-                }
+                partsOnOriginalAsl[h.person] = 0L
             }
         }
 
-        // 3. Tashih (Rectification)
-        var tashihMultiplier = 1L
-        heirs.groupBy { it.groupId }.forEach { (gid, group) ->
-            if (gid != -1) {
-                val totalPartsInCurrentBase = group.sumOf { h -> (h.share.numerator * (asl / h.share.denominator)) }
-                if (totalPartsInCurrentBase > 0) {
-                    var heads = 0L
-                    group.forEach { heads += if (it.role in listOf(HeirRole.SON, HeirRole.FULL_BROTHER, HeirRole.CONSANGUINE_BROTHER)) 2 else 1 }
-                    val common = Fraction.gcd(totalPartsInCurrentBase, heads)
-                    val factor = heads / common
-                    tashihMultiplier = Fraction.lcm(tashihMultiplier, factor)
-                }
-            }
-        }
+        var masalahBase = originalAsl
+        val baseGroupParts = mutableMapOf<Int, Long>()
+        val baseIndividualParts = mutableMapOf<Person, Long>() // For Column 3 display
+        val hasAsabah = livingHeirs.any { it.isAsabah }
 
-        if (tashihMultiplier > 1) {
-            asl *= tashihMultiplier
-            val tashihParts = heirs.associate { h ->
-                val p = (h.share.numerator * (asl / h.share.denominator))
-                h.person to p
-            }
-            steps.add(CalculationStep(StepType.TASHIH, asl, tashihParts, multiplier = tashihMultiplier))
-        }
-
-        val finalShares = heirs.map {
-            HeirShare(
-                it.person, it.role, 
-                getShareLabel(it, hasChildren, heirs),
-                it.share.numerator * (asl / it.share.denominator), // This might be wrong label-wise but correct calculation-wise
-                it.share.numerator * (asl / it.share.denominator),
-                asl,
-                it.groupId,
-                getExplanation(it, heirs, hasChildren)
-            )
-        }
-
-        return CalculationResult(steps, finalShares)
-    }
-
-    private fun getExplanation(heir: Heir, all: List<Heir>, hasChildren: Boolean): String {
-        if (heir.isMahjub) {
-            val blocker = when (heir.role) {
-                HeirRole.FULL_BROTHER, HeirRole.FULL_SISTER -> {
-                    if (all.any { it.role == HeirRole.SON }) "son"
-                    else if (all.any { it.role == HeirRole.FATHER }) "father"
-                    else "male_descendant"
-                }
-                HeirRole.CONSANGUINE_BROTHER, HeirRole.CONSANGUINE_SISTER -> {
-                    if (all.any { it.role == HeirRole.SON }) "son"
-                    else if (all.any { it.role == HeirRole.FATHER }) "father"
-                    else if (all.any { it.role == HeirRole.FULL_BROTHER }) "full_brother"
-                    else "stronger_heir"
-                }
-                HeirRole.UTERINE_BROTHER, HeirRole.UTERINE_SISTER -> {
-                    if (hasChildren) "descendants"
-                    else if (all.any { it.role == HeirRole.FATHER }) "father"
-                    else "ascendants_descendants"
-                }
-                else -> "exclusion_rules"
-            }
-            return "mahjub_by_$blocker"
-        }
-
-        return when (heir.role) {
-            HeirRole.HUSBAND -> if (hasChildren) "husband_with_children" else "husband_no_children"
-            HeirRole.WIFE -> if (hasChildren) "wife_with_children" else "wife_no_children"
-            HeirRole.FATHER -> {
-                if (all.any { it.role == HeirRole.SON }) "father_with_son"
-                else if (all.any { it.role == HeirRole.DAUGHTER }) "father_with_daughter"
-                else "father_asabah"
-            }
-            HeirRole.MOTHER -> {
-                val sibs = all.count { it.role in listOf(HeirRole.FULL_BROTHER, HeirRole.FULL_SISTER, HeirRole.CONSANGUINE_BROTHER, HeirRole.CONSANGUINE_SISTER, HeirRole.UTERINE_BROTHER, HeirRole.UTERINE_SISTER) }
-                if (hasChildren || sibs >= 2) "mother_1_6" else "mother_1_3"
-            }
-            HeirRole.SON -> "son_asabah"
-            HeirRole.DAUGHTER -> {
-                if (all.any { it.role == HeirRole.SON }) "daughter_with_son"
-                else if (all.count { it.role == HeirRole.DAUGHTER } > 1) "daughters_2_3"
-                else "daughter_1_2"
-            }
-            else -> ""
-        }
-    }
-
-    private fun assignGroups(heirs: List<Heir>) {
-        var nextGroupId = 0
-        heirs.filter { !it.isMahjub && (it.share.numerator > 0 || it.isAsabah) }.groupBy { 
-            if (it.isAsabah) {
-                if (it.role in listOf(HeirRole.SON, HeirRole.DAUGHTER)) "children_asabah"
-                else if (it.role in listOf(HeirRole.FULL_BROTHER, HeirRole.FULL_SISTER)) "full_sibs_asabah"
-                else if (it.role in listOf(HeirRole.CONSANGUINE_BROTHER, HeirRole.CONSANGUINE_SISTER)) "cons_sibs_asabah"
-                else "father_asabah_group"
-            }
-            else if (it.role == HeirRole.WIFE) "wives"
-            else if (it.role == HeirRole.DAUGHTER && it.share.numerator > 0) "daughters_fixed"
-            else if (it.role == HeirRole.UTERINE_BROTHER || it.role == HeirRole.UTERINE_SISTER) "uterine"
-            else it.role.toString() + it.share.toString()
-        }.forEach { (key, group) ->
-            if (group.size > 1 || key.contains("asabah")) {
-                val gid = nextGroupId++
-                group.forEach { it.groupId = gid }
-            }
-        }
-    }
-
-    private fun getShareLabel(heir: Heir, hasChildren: Boolean, all: List<Heir>): String {
-        if (heir.isMahjub) return "Maḥjūb"
-        if (heir.role == HeirRole.DISTANT_RELATIVE) {
-            return if (heir.share.numerator > 0) "Dhawū al-Arḥām" else "Maḥjūb"
-        }
-        
-        val fixed = getOriginalFixedShare(heir, hasChildren, all)
-        
-        if (heir.isAsabah) {
-            val asabahGroup = all.filter { it.groupId == heir.groupId && it.isAsabah }
-            val hasMales = asabahGroup.any { it.role in listOf(HeirRole.SON, HeirRole.FULL_BROTHER, HeirRole.CONSANGUINE_BROTHER) }
-            val hasFemales = asabahGroup.any { it.role in listOf(HeirRole.DAUGHTER, HeirRole.FULL_SISTER, HeirRole.CONSANGUINE_SISTER) }
-            
-            val ratioNote = if (hasMales && hasFemales) " (2:1)" else ""
-            return if (fixed.numerator > 0) "${fixed.numerator}/${fixed.denominator} + Reste$ratioNote" else "Reste$ratioNote"
-        }
-        
-        return if (fixed.numerator > 0) "${fixed.numerator}/${fixed.denominator}" else "-"
-    }
-
-    private fun getOriginalFixedShare(heir: Heir, hasChildren: Boolean, all: List<Heir>): Fraction {
-        return when (heir.role) {
-            HeirRole.HUSBAND -> if (hasChildren) Fraction(1, 4) else Fraction(1, 2)
-            HeirRole.WIFE -> if (hasChildren) Fraction(1, 8) else Fraction(1, 4)
-            HeirRole.MOTHER -> {
-                val sibs = all.count { it.role in listOf(HeirRole.FULL_BROTHER, HeirRole.FULL_SISTER, HeirRole.CONSANGUINE_BROTHER, HeirRole.CONSANGUINE_SISTER, HeirRole.UTERINE_BROTHER, HeirRole.UTERINE_SISTER) }
-                if (hasChildren || sibs >= 2) Fraction(1, 6) else Fraction(1, 3)
-            }
-            HeirRole.FATHER -> Fraction(1, 6)
-            HeirRole.DAUGHTER -> {
-                val daughters = all.filter { it.role == HeirRole.DAUGHTER }
-                if (all.none { it.role == HeirRole.SON }) {
-                    if (daughters.size == 1) Fraction(1, 2) else Fraction(2, 3)
-                } else Fraction(0, 1)
-            }
-            HeirRole.UTERINE_BROTHER, HeirRole.UTERINE_SISTER -> {
-                val uters = all.filter { it.role == HeirRole.UTERINE_BROTHER || it.role == HeirRole.UTERINE_SISTER }
-                if (uters.size == 1) Fraction(1, 6) else Fraction(1, 3)
-            }
-            else -> Fraction(0, 1)
-        }
-    }
-
-    private fun assignFixedShares(heirs: List<Heir>, hasChildren: Boolean) {
-        val husbands = heirs.filter { it.role == HeirRole.HUSBAND }
-        husbands.forEach { it.share = if (hasChildren) Fraction(1, 4) else Fraction(1, 2) }
-        
-        val wives = heirs.filter { it.role == HeirRole.WIFE }
-        if (wives.isNotEmpty()) {
-            val totalWivesShare = if (hasChildren) Fraction(1, 8) else Fraction(1, 4)
-            wives.forEach { it.share = Fraction(totalWivesShare.numerator, totalWivesShare.denominator * wives.size) }
-        }
-
-        val mother = heirs.find { it.role == HeirRole.MOTHER }
-        val siblingCount = heirs.count { it.role in listOf(HeirRole.FULL_BROTHER, HeirRole.FULL_SISTER, HeirRole.CONSANGUINE_BROTHER, HeirRole.CONSANGUINE_SISTER, HeirRole.UTERINE_BROTHER, HeirRole.UTERINE_SISTER) }
-        mother?.let {
-            it.share = if (hasChildren || siblingCount >= 2) Fraction(1, 6) else Fraction(1, 3)
-        }
-
-        val father = heirs.find { it.role == HeirRole.FATHER }
-        father?.let { f ->
-            if (heirs.any { it.role == HeirRole.SON }) {
-                f.share = Fraction(1, 6)
-                f.isAsabah = false
-            } else if (hasChildren) {
-                f.share = Fraction(1, 6)
-                f.isAsabah = true
-            } else {
-                f.share = Fraction(0, 1)
-                f.isAsabah = true
-            }
-        }
-
-        val daughters = heirs.filter { it.role == HeirRole.DAUGHTER }
-        val sons = heirs.filter { it.role == HeirRole.SON }
-        if (sons.isEmpty() && daughters.isNotEmpty()) {
-            val share = if (daughters.size == 1) Fraction(1, 2) else Fraction(2, 3)
-            daughters.forEach { it.share = Fraction(share.numerator, share.denominator * daughters.size) }
-        } else if (sons.isNotEmpty()) {
-            daughters.forEach { 
-                it.share = Fraction(0, 1)
-                it.isAsabah = true
-            }
-            sons.forEach {
-                it.share = Fraction(0, 1)
-                it.isAsabah = true
-            }
-        }
-
-        if (!hasChildren && father == null) {
-            val uterineSiblings = heirs.filter { it.role == HeirRole.UTERINE_BROTHER || it.role == HeirRole.UTERINE_SISTER }
-            if (uterineSiblings.isNotEmpty()) {
-                val totalUterineShare = if (uterineSiblings.size == 1) Fraction(1, 6) else Fraction(1, 3)
-                uterineSiblings.forEach { it.share = Fraction(totalUterineShare.numerator, totalUterineShare.denominator * uterineSiblings.size) }
+        if (totalFixedPartsOnOriginalAsl > originalAsl) {
+            // Awl
+            masalahBase = totalFixedPartsOnOriginalAsl
+            // parts remain same as partsOnOriginalAsl
+        } else if (totalFixedPartsOnOriginalAsl < originalAsl && !hasAsabah) {
+            // Radd
+            val raddResult = handleRadd(heirs)
+            masalahBase = raddResult.base
+            livingHeirs.forEach { h ->
+                partsOnOriginalAsl[h.person] = raddResult.heirParts[h.person] ?: 0L
             }
         } else {
-            heirs.filter { it.role == HeirRole.UTERINE_BROTHER || it.role == HeirRole.UTERINE_SISTER }.forEach { it.isMahjub = true }
-        }
-        
-        // Basic Siblings exclusion
-        if (hasChildren || father != null) {
-            heirs.filter { it.role in listOf(HeirRole.FULL_BROTHER, HeirRole.FULL_SISTER, HeirRole.CONSANGUINE_BROTHER, HeirRole.CONSANGUINE_SISTER) }.forEach { 
-                if (it.share.numerator == 0L) it.isMahjub = true 
-            }
-        }
-    }
-
-    private fun checkAsabahPresence(heirs: List<Heir>, hasChildren: Boolean): Boolean {
-        return heirs.any { it.isAsabah } || 
-               (!hasChildren && heirs.any { it.role in listOf(HeirRole.FULL_BROTHER, HeirRole.FULL_SISTER, HeirRole.CONSANGUINE_BROTHER, HeirRole.CONSANGUINE_SISTER) })
-    }
-
-    private fun distributeAsabahLogic(heirs: List<Heir>, totalFixed: Fraction, hasChildren: Boolean) {
-        val residue = Fraction(totalFixed.denominator - totalFixed.numerator, totalFixed.denominator)
-        val sons = heirs.filter { it.role == HeirRole.SON }
-        val daughters = heirs.filter { it.role == HeirRole.DAUGHTER }
-        val father = heirs.find { it.role == HeirRole.FATHER }
-
-        if (sons.isNotEmpty()) {
-            distributeAsabah(sons + daughters, residue)
-        } else if (father != null && father.isAsabah) {
-            father.share = father.share.add(residue)
-        } else if (!hasChildren) {
-            val fullSiblings = heirs.filter { it.role == HeirRole.FULL_BROTHER || it.role == HeirRole.FULL_SISTER }
-            if (fullSiblings.isNotEmpty()) {
-                fullSiblings.forEach { it.isAsabah = true }
-                distributeAsabah(fullSiblings, residue)
-            } else {
-                val consanguineSiblings = heirs.filter { it.role == HeirRole.CONSANGUINE_BROTHER || it.role == HeirRole.CONSANGUINE_SISTER }
-                consanguineSiblings.forEach { it.isAsabah = true }
-                distributeAsabah(consanguineSiblings, residue)
-            }
-        }
-    }
-
-    private fun handleRadd(heirs: List<Heir>, totalFixed: Fraction, hasChildren: Boolean): CalculationStep {
-        val spouses = heirs.filter { it.role == HeirRole.HUSBAND || it.role == HeirRole.WIFE }
-        val others = heirs.filter { it.share.numerator > 0 && it.role != HeirRole.HUSBAND && it.role != HeirRole.WIFE }
-        val distantRelatives = heirs.filter { it.role == HeirRole.DISTANT_RELATIVE }
-
-        // If no Fard heirs (except spouse), remainder goes to Distant Relatives (Dhawu al-Arham)
-        if (others.isEmpty() && distantRelatives.isNotEmpty()) {
-            val spouse = spouses.firstOrNull()
-            val totalSpouseShare = if (spouse == null) Fraction(0, 1)
-            else if (spouse.role == HeirRole.HUSBAND) (if (hasChildren) Fraction(1, 4) else Fraction(1, 2))
-            else (if (hasChildren) Fraction(1, 8) else Fraction(1, 4))
-
-            val remainingNumerator = totalSpouseShare.denominator - totalSpouseShare.numerator
-            val base = totalSpouseShare.denominator * distantRelatives.size.toLong()
-
-            val parts = mutableMapOf<Person, Long>()
-            // Divide spouse share if multiple wives
-            spouses.forEach { parts[it.person] = (totalSpouseShare.numerator * distantRelatives.size.toLong()) / spouses.size }
-            distantRelatives.forEach { parts[it.person] = remainingNumerator }
-            return CalculationStep(StepType.RADD, base, parts)
-        }
-
-        if (spouses.isEmpty()) {
-            if (others.isEmpty()) return CalculationStep(StepType.RADD, 1, emptyMap())
-            val commonDenom = others.fold(1L) { acc, h -> Fraction.lcm(acc, h.share.denominator) }
-            val newBase = others.sumOf { it.share.numerator * (commonDenom / it.share.denominator) }
-            return CalculationStep(StepType.RADD, newBase, others.associate { it.person to it.share.numerator * (commonDenom / it.share.denominator) })
-        } else {
-            val spouse = spouses[0]
-            val totalSpouseShare = if (spouse.role == HeirRole.HUSBAND) (if (hasChildren) Fraction(1, 4) else Fraction(1, 2))
-                                   else (if (hasChildren) Fraction(1, 8) else Fraction(1, 4))
-            val remaining = totalSpouseShare.denominator - totalSpouseShare.numerator
-            
-            if (others.isEmpty()) {
-                // No others and no distant relatives (handled above), spouse takes their fixed share
-                return CalculationStep(StepType.RADD, totalSpouseShare.denominator, spouses.associate { it.person to totalSpouseShare.numerator / spouses.size })
-            }
-
-            val commonDenomOthers = others.fold(1L) { acc, h -> Fraction.lcm(acc, h.share.denominator) }
-            val othersMasalahSum = others.sumOf { it.share.numerator * (commonDenomOthers / it.share.denominator) }
-            val multiplier = Fraction.lcm(remaining, othersMasalahSum)
-            val finalBase = totalSpouseShare.denominator * (multiplier / remaining)
-            
-            val parts = mutableMapOf<Person, Long>()
-            spouses.forEach { parts[it.person] = (totalSpouseShare.numerator * (finalBase / totalSpouseShare.denominator)) / spouses.size }
-            others.forEach { parts[it.person] = (it.share.numerator * (commonDenomOthers / it.share.denominator)) * (multiplier / othersMasalahSum) }
-            return CalculationStep(StepType.RADD, finalBase, parts)
-        }
-    }
-
-    private fun distributeAsabah(heirs: List<Heir>, residue: Fraction) {
-        if (heirs.isEmpty()) return
-        var totalUnits = 0L
-        heirs.forEach { totalUnits += if (it.role in listOf(HeirRole.SON, HeirRole.FULL_BROTHER, HeirRole.CONSANGUINE_BROTHER)) 2 else 1 }
-        heirs.forEach {
-            val units = if (it.role in listOf(HeirRole.SON, HeirRole.FULL_BROTHER, HeirRole.CONSANGUINE_BROTHER)) 2 else 1
-            it.share = it.share.add(Fraction(units * residue.numerator, totalUnits * residue.denominator))
-        }
-    }
-
-    private fun groupHeirCountInternal(heirs: List<Heir>, groupId: Int): Int {
-        if (groupId == -1) return 1
-        return heirs.count { it.groupId == groupId }
-    }
-
-    private fun identifyHeirs(deceased: Person): List<Heir> {
-        val potentialHeirs = mutableListOf<Heir>()
-        val addedIds = mutableSetOf<String>()
-        addedIds.add(deceased.id)
-
-        fun addHeir(p: Person, role: HeirRole) {
-            if (p.id !in addedIds && !U.isDead(p)) {
-                potentialHeirs.add(Heir(p, role))
-                addedIds.add(p.id)
-            }
-        }
-
-        deceased.getSpouseFamilies(gedcom).forEach { family ->
-            family.getSpouses(gedcom).filter { it != deceased }.forEach { spouse ->
-                val role = if (spouse.sex.isFemale()) HeirRole.WIFE else HeirRole.HUSBAND
-                addHeir(spouse, role)
-            }
-        }
-        deceased.getParentFamilies(gedcom).forEach { family ->
-            family.getSpouses(gedcom).forEach { parent ->
-                val role = if (parent.sex.isFemale()) HeirRole.MOTHER else HeirRole.FATHER
-                addHeir(parent, role)
-            }
-        }
-        deceased.getSpouseFamilies(gedcom).forEach { family ->
-            family.getChildren(gedcom).forEach { child ->
-                val role = if (child.sex.isFemale()) HeirRole.DAUGHTER else HeirRole.SON
-                addHeir(child, role)
-            }
-        }
-        val parentFamilies = deceased.getParentFamilies(gedcom)
-        val fathers = parentFamilies.flatMap { it.getSpouses(gedcom) }.filter { it.sex.isMale() }.distinct()
-        val mothers = parentFamilies.flatMap { it.getSpouses(gedcom) }.filter { it.sex.isFemale() }.distinct()
-        val allSiblings = mutableSetOf<Person>()
-        (fathers + mothers).forEach { parent ->
-            parent.getSpouseFamilies(gedcom).forEach { family ->
-                family.getChildren(gedcom).forEach { sibling ->
-                    if (sibling != deceased && !U.isDead(sibling)) allSiblings.add(sibling)
-                }
-            }
-        }
-        allSiblings.forEach { sibling ->
-            val siblingParents = sibling.getParentFamilies(gedcom).flatMap { it.getSpouses(gedcom) }
-            val sharesFather = fathers.any { it in siblingParents }
-            val sharesMother = mothers.any { it in siblingParents }
-            val role = when {
-                sharesFather && sharesMother -> if (sibling.sex.isFemale()) HeirRole.FULL_SISTER else HeirRole.FULL_BROTHER
-                sharesFather -> if (sibling.sex.isFemale()) HeirRole.CONSANGUINE_SISTER else HeirRole.CONSANGUINE_BROTHER
-                sharesMother -> if (sibling.sex.isFemale()) HeirRole.UTERINE_SISTER else HeirRole.UTERINE_BROTHER
-                else -> null
-            }
-            role?.let { addHeir(sibling, it) }
-        }
-
-        // Catch-all for Distant Relatives (Dhawu al-Arham)
-        findAllBloodRelatives(deceased).forEach { relative ->
-            addHeir(relative, HeirRole.DISTANT_RELATIVE)
-        }
-
-        return potentialHeirs
-    }
-
-    private fun findAllBloodRelatives(person: Person): Set<Person> {
-        val ancestors = mutableSetOf<Person>()
-        val ancestorIds = mutableSetOf<String>()
-        val queue = mutableListOf(person)
-        var head = 0
-        while (head < queue.size) {
-            val p = queue[head++]
-            p.getParentFamilies(gedcom).forEach { fam ->
-                fam.getHusbands(gedcom).forEach { if (it.id !in ancestorIds) { ancestorIds.add(it.id); ancestors.add(it); queue.add(it) } }
-                fam.getWives(gedcom).forEach { if (it.id !in ancestorIds) { ancestorIds.add(it.id); ancestors.add(it); queue.add(it) } }
-            }
-        }
-
-        val bloodRelatives = mutableSetOf<Person>()
-        val dq = ancestors.toMutableList()
-        dq.add(person)
-        val visited = mutableSetOf<String>()
-        dq.forEach { visited.add(it.id) }
-
-        head = 0
-        while (head < dq.size) {
-            val p = dq[head++]
-            if (p.id != person.id) bloodRelatives.add(p)
-            p.getSpouseFamilies(gedcom).forEach { fam ->
-                fam.getChildren(gedcom).forEach { child ->
-                    if (child.id !in visited) {
-                        visited.add(child.id)
-                        dq.add(child)
+            // Normal or Residue
+            masalahBase = originalAsl
+            val residue = originalAsl - totalFixedPartsOnOriginalAsl
+            if (residue > 0 && hasAsabah) {
+                val priorityHeirs = findPriorityAsabahHeirs(heirs)
+                if (priorityHeirs.isNotEmpty()) {
+                    val first = priorityHeirs.first()
+                    if (first.groupId != -1) {
+                        baseGroupParts[first.groupId] = residue
+                    } else {
+                        partsOnOriginalAsl[first.person] = (partsOnOriginalAsl[first.person] ?: 0L) + residue
                     }
                 }
             }
         }
-        return bloodRelatives
+
+        // Finalize baseGroupParts and baseIndividualParts (Column 3)
+        val livingGroups = livingHeirs.groupBy { it.groupId }
+        livingGroups.forEach { (gid, group) ->
+            if (gid == -1) {
+                group.forEach { h ->
+                    baseIndividualParts[h.person] = partsOnOriginalAsl[h.person] ?: 0L
+                }
+            } else {
+                // The fixed share is the same for all members of the group
+                val fixedGroupPart = partsOnOriginalAsl[group.first().person] ?: 0L
+                val groupTotal = (baseGroupParts[gid] ?: 0L) + fixedGroupPart
+                baseGroupParts[gid] = groupTotal
+                
+                // Assign to middle person for Column 3 UI display
+                val middleIndex = group.size / 2
+                group.forEachIndexed { index, heir ->
+                    baseIndividualParts[heir.person] = if (index == middleIndex) groupTotal else 0L
+                }
+            }
+        }
+
+        // 4. Tashih (Rectification)
+        var globalMultiplier = 1L
+        livingGroups.forEach { (gid, group) ->
+            if (gid != -1) {
+                val gPart = baseGroupParts[gid] ?: 0L
+                if (gPart > 0) {
+                    var heads = 0L
+                    val groupKey = getGroupKey(group.first())
+                    val use2to1 = groupKey in listOf("descendants", "full_siblings", "cons_siblings") || groupKey.startsWith("son_descendants_")
+                    group.forEach { h -> heads += if (use2to1 && h.gender == "M") 2 else 1 }
+                    
+                    val common = Fraction.gcd(gPart, heads)
+                    val factor = heads / common
+                    globalMultiplier = Fraction.lcm(globalMultiplier, factor)
+                }
+            }
+        }
+
+        val finalBase = masalahBase * globalMultiplier
+        val individualFinalParts = mutableMapOf<Person, Long>()
+
+        livingHeirs.forEach { h ->
+            if (h.groupId == -1) {
+                individualFinalParts[h.person] = (partsOnOriginalAsl[h.person] ?: 0L) * globalMultiplier
+            } else {
+                val gPart = baseGroupParts[h.groupId] ?: 0L
+                val groupKey = getGroupKey(h)
+                val use2to1 = groupKey in listOf("descendants", "full_siblings", "cons_siblings") || groupKey.startsWith("son_descendants_")
+                
+                var totalHeads = 0L
+                livingGroups[h.groupId]?.forEach { totalHeads += if (use2to1 && it.gender == "M") 2 else 1 }
+                if (totalHeads == 0L) totalHeads = 1L
+                
+                val myHeads = if (use2to1 && h.gender == "M") 2 else 1
+                individualFinalParts[h.person] = (gPart * globalMultiplier * myHeads) / totalHeads
+            }
+        }
+
+        val steps = mutableListOf<CalculationStep>()
+        steps.add(CalculationStep(StepType.ASL, masalahBase, baseIndividualParts))
+        if (globalMultiplier > 1) {
+            steps.add(CalculationStep(StepType.TASHIH, finalBase, individualFinalParts, multiplier = globalMultiplier, originalBase = masalahBase))
+        }
+
+        val finalShares = heirs.map { h ->
+            val pInAsl = baseIndividualParts[h.person] ?: 0L
+            val pFinal = individualFinalParts[h.person] ?: 0L
+            
+            // Group share label for Column 2
+            val groupHeirs = if (h.groupId == -1) listOf(h) else heirs.filter { it.groupId == h.groupId && !it.isMahjub }
+            val firstInGroup = groupHeirs.firstOrNull()
+            
+            val groupLabel = if (h.isMahjub) "0" 
+                             else if (h.isAsabah) "reste"
+                             else if (h.share.numerator == 0L) "0" 
+                             else firstInGroup?.share?.simplify()?.toString() ?: "0"
+
+            HeirShare(
+                h.person, h.role, 
+                groupLabel,
+                pInAsl,
+                pFinal,
+                finalBase,
+                h.groupId,
+                h.explanation
+            )
+        }
+
+        return CalculationResult(finalShares, steps)
+    }
+
+
+    private fun identifyAllHeirs(deceased: Person): List<Heir> {
+        val heirs = mutableListOf<Heir>()
+        val livingHeirIds = mutableSetOf<String>()
+        val traversed = mutableSetOf<String>()
+        traversed.add(deceased.id)
+
+        fun addHeir(p: Person, role: HeirRole, distance: Int, isFull: Boolean = true, isPaternal: Boolean = true, isMaternal: Boolean = false): Heir? {
+            if (p.id !in livingHeirIds && !U.isDead(p)) {
+                val h = Heir(p, role, getPersonSex(p), distance, isFull = isFull, isPaternal = isPaternal, isMaternal = isMaternal)
+                heirs.add(h)
+                livingHeirIds.add(p.id)
+                return h
+            }
+            return null
+        }
+
+        // 1. Spouses
+        getSpouseFamiliesRobust(deceased).forEach { fam ->
+            getFamilySpouses(fam).filter { it.id != deceased.id }.forEach { 
+                addHeir(it, if (getPersonSex(it) == "F") HeirRole.WIFE else HeirRole.HUSBAND, 0)
+            }
+        }
+
+        // 2. Descendants (wa in nazal)
+        fun collectDescendants(parent: Person, distance: Int) {
+            getSpouseFamiliesRobust(parent).forEach { fam ->
+                getFamilyChildren(fam).forEach { child ->
+                    if (child.id !in traversed) {
+                        traversed.add(child.id)
+                        val isMale = getPersonSex(child) == "M"
+                        val role = if (distance == 1) (if (isMale) HeirRole.SON else HeirRole.DAUGHTER) else HeirRole.SON_DESCENDANT
+                        val h = addHeir(child, role, distance)
+                        if (isMale && U.isDead(child)) {
+                            collectDescendants(child, distance + 1)
+                        }
+                    }
+                }
+            }
+        }
+        collectDescendants(deceased, 1)
+
+        val hasMaleDescendant = heirs.any { (it.role == HeirRole.SON || (it.role == HeirRole.SON_DESCENDANT && it.gender == "M")) }
+
+        // 3. Ascendants (wa in 'ala)
+        val parentFamilies = getParentFamiliesRobust(deceased)
+        val fathers = parentFamilies.flatMap { getFamilyHusbands(it) }.distinct()
+        val mothers = parentFamilies.flatMap { getFamilyWives(it) }.distinct()
+
+        val livingFather = fathers.mapNotNull { addHeir(it, HeirRole.FATHER, 1) }.firstOrNull()
+        val livingMother = mothers.mapNotNull { addHeir(it, HeirRole.MOTHER, 1) }.firstOrNull()
+
+        fun collectPaternalAncestors(current: Person, distance: Int) {
+            getParentFamiliesRobust(current).flatMap { getFamilyHusbands(it) }.forEach { f ->
+                if (f.id !in traversed) {
+                    traversed.add(f.id)
+                    val h = addHeir(f, HeirRole.PATERNAL_GRANDFATHER, distance)
+                    if (h == null && U.isDead(f)) {
+                        collectPaternalAncestors(f, distance + 1)
+                    }
+                }
+            }
+        }
+        if (livingFather == null) {
+            fathers.forEach { collectPaternalAncestors(it, 1) }
+        }
+
+        fun collectGrandmothers(current: Person, distance: Int, maternal: Boolean) {
+            getParentFamiliesRobust(current).forEach { fam ->
+                getFamilyWives(fam).forEach { m ->
+                    if (m.id !in traversed) {
+                        traversed.add(m.id)
+                        val h = addHeir(m, HeirRole.GRANDMOTHER, distance, isPaternal = !maternal, isMaternal = maternal)
+                        if (h == null && U.isDead(m)) {
+                            collectGrandmothers(m, distance + 1, maternal)
+                        }
+                    }
+                }
+                getFamilyHusbands(fam).forEach { f ->
+                    if (f.id !in traversed) {
+                        traversed.add(f.id)
+                        if (!maternal && U.isDead(f)) {
+                            collectGrandmothers(f, distance + 1, maternal)
+                        }
+                    }
+                }
+            }
+        }
+        if (livingMother == null) {
+            mothers.forEach { collectGrandmothers(it, distance = 1, maternal = true) }
+        }
+        if (livingMother == null && livingFather == null) {
+            fathers.forEach { collectGrandmothers(it, distance = 1, maternal = false) }
+        }
+
+        // 4. Collaterals
+        if (livingFather == null && !hasMaleDescendant) {
+            val siblings = mutableSetOf<Person>()
+            (fathers + mothers).forEach { p ->
+                getSpouseFamiliesRobust(p).forEach { fam ->
+                    getFamilyChildren(fam).filter { it.id != deceased.id }.forEach { siblings.add(it) }
+                }
+            }
+
+            siblings.filter { !U.isDead(it) }.forEach { s ->
+                val sParents = getParentFamiliesRobust(s).flatMap { getFamilySpouses(it) }
+                val isFullSib = fathers.any { it in sParents } && mothers.any { it in sParents }
+                val isConsSib = fathers.any { it in sParents } && mothers.none { it in sParents }
+                val isUterineSib = mothers.any { it in sParents } && fathers.none { it in sParents }
+
+                val sSex = getPersonSex(s)
+                val role = when {
+                    isFullSib -> if (sSex == "F") HeirRole.FULL_SISTER else HeirRole.FULL_BROTHER
+                    isConsSib -> if (sSex == "F") HeirRole.CONSANGUINE_SISTER else HeirRole.CONSANGUINE_BROTHER
+                    isUterineSib -> if (sSex == "F") HeirRole.UTERINE_SISTER else HeirRole.UTERINE_BROTHER
+                    else -> null
+                }
+                
+                role?.let {
+                    addHeir(s, it, 1, isFull = (it == HeirRole.FULL_BROTHER || it == HeirRole.FULL_SISTER))
+                }
+            }
+
+            siblings.forEach { s ->
+                if (U.isDead(s) && s.id !in traversed) {
+                    traversed.add(s.id)
+                    val sParents = getParentFamiliesRobust(s).flatMap { getFamilySpouses(it) }
+                    val isFull = fathers.any { it in sParents } && mothers.any { it in sParents }
+                    val isCons = fathers.any { it in sParents } && mothers.none { it in sParents }
+                    if (isFull || isCons) {
+                        fun collectBroDesc(parent: Person, dist: Int) {
+                            getSpouseFamiliesRobust(parent).forEach { fam ->
+                                getFamilyChildren(fam).forEach { child ->
+                                    if (child.id !in traversed) {
+                                        traversed.add(child.id)
+                                        if (getPersonSex(child) == "M") {
+                                            val h = addHeir(child, HeirRole.BROTHER_DESCENDANT, dist, isFull = isFull)
+                                            if (h == null && U.isDead(child)) collectBroDesc(child, dist + 1)
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                        collectBroDesc(s, 2)
+                    }
+                }
+            }
+
+            fun collectUnclesRecursive(ancestor: Person, distance: Int) {
+                val parentFams = getParentFamiliesRobust(ancestor)
+                val afs = parentFams.flatMap { getFamilyHusbands(it) }
+                val ams = parentFams.flatMap { getFamilyWives(it) }
+                
+                (afs + ams).forEach { p ->
+                    getSpouseFamiliesRobust(p).forEach { fam ->
+                        getFamilyChildren(fam).filter { it.id != ancestor.id }.forEach { u ->
+                            if (u.id !in traversed) {
+                                traversed.add(u.id)
+                                val isM = getPersonSex(u) == "M"
+                                if (isM) {
+                                    val uParents = getParentFamiliesRobust(u).flatMap { getFamilySpouses(it) }
+                                    val isFull = afs.any { it in uParents } && ams.any { it in uParents }
+                                    val isPaternal = afs.any { it in uParents }
+                                    if (isPaternal) {
+                                        val h = addHeir(u, HeirRole.PATERNAL_UNCLE, distance, isFull = isFull)
+                                        if (h == null && U.isDead(u)) {
+                                            fun collectUncleDesc(par: Person, d: Int) {
+                                                getSpouseFamiliesRobust(par).forEach { f2 ->
+                                                    getFamilyChildren(f2).forEach { child ->
+                                                        if (child.id !in traversed) {
+                                                            traversed.add(child.id)
+                                                            if (getPersonSex(child) == "M") {
+                                                                val hD = addHeir(child, HeirRole.PATERNAL_UNCLE_DESCENDANT, d, isFull = isFull)
+                                                                if (hD == null && U.isDead(child)) collectUncleDesc(child, d + 1)
+                                                            }
+                                                        }
+                                                    }
+                                                }
+                                            }
+                                            collectUncleDesc(u, distance + 1)
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+                afs.forEach { 
+                    if (it.id !in traversed) {
+                        traversed.add(it.id)
+                        collectUnclesRecursive(it, distance + 1)
+                    }
+                }
+            }
+            fathers.forEach { collectUnclesRecursive(it, 2) }
+        }
+
+        return heirs
+    }
+
+    private fun applyExclusionRules(heirs: List<Heir>, hasChildren: Boolean) {
+        val son = heirs.find { it.role == HeirRole.SON && !it.isMahjub }
+        val grandsons = heirs.filter { it.role == HeirRole.SON_DESCENDANT && it.gender == "M" && !it.isMahjub }
+        val father = heirs.find { it.role == HeirRole.FATHER && !it.isMahjub }
+        val mother = heirs.find { it.role == HeirRole.MOTHER && !it.isMahjub }
+        val fb = heirs.find { it.role == HeirRole.FULL_BROTHER && !it.isMahjub }
+        val hasMaleDescendant = son != null || grandsons.isNotEmpty()
+
+        heirs.forEach { h ->
+            when (h.role) {
+                HeirRole.SON_DESCENDANT -> {
+                    if (son != null) { h.isMahjub = true; h.explanation = "mahjub_by_son" }
+                    else if (grandsons.any { it.distance < h.distance }) { h.isMahjub = true; h.explanation = "mahjub_by_stronger_heir" }
+                    else if (h.gender == "F") {
+                        val daughtersCount = heirs.count { it.role == HeirRole.DAUGHTER && !it.isMahjub }
+                        val hasGrandsonAtOrBelow = heirs.any { it.role == HeirRole.SON_DESCENDANT && it.gender == "M" && it.distance >= h.distance && !it.isMahjub }
+                        if (daughtersCount >= 2 && !hasGrandsonAtOrBelow) {
+                            h.isMahjub = true; h.explanation = "mahjub_by_exclusion_rules"
+                        }
+                    }
+                }
+                HeirRole.PATERNAL_GRANDFATHER -> {
+                    if (father != null) { h.isMahjub = true; h.explanation = "mahjub_by_father" }
+                    else if (heirs.any { it.role == HeirRole.PATERNAL_GRANDFATHER && it.distance < h.distance && !it.isMahjub }) {
+                        h.isMahjub = true; h.explanation = "mahjub_by_stronger_heir"
+                    }
+                }
+                HeirRole.GRANDMOTHER -> {
+                    if (mother != null) { h.isMahjub = true; h.explanation = "mahjub_by_mother" }
+                    else if (h.isPaternal && father != null) { h.isMahjub = true; h.explanation = "mahjub_by_father" }
+                    else if (heirs.any { it.role == HeirRole.GRANDMOTHER && it.distance < h.distance && !it.isMahjub }) {
+                        h.isMahjub = true; h.explanation = "mahjub_by_stronger_heir"
+                    }
+                }
+                HeirRole.FULL_BROTHER, HeirRole.FULL_SISTER, HeirRole.CONSANGUINE_BROTHER, HeirRole.CONSANGUINE_SISTER, HeirRole.UTERINE_BROTHER, HeirRole.UTERINE_SISTER -> {
+                    if (hasMaleDescendant || father != null) { h.isMahjub = true; h.explanation = "mahjub_by_male_descendant" }
+                    
+                    if (h.role in listOf(HeirRole.CONSANGUINE_BROTHER, HeirRole.CONSANGUINE_SISTER)) {
+                        if (fb != null) { h.isMahjub = true; h.explanation = "mahjub_by_full_brother" }
+                        val fullSistersCount = heirs.count { it.role == HeirRole.FULL_SISTER && !it.isMahjub }
+                        val hasConsBrother = heirs.any { it.role == HeirRole.CONSANGUINE_BROTHER && !it.isMahjub }
+                        val hasFullSisterAsabahWithDaughter = heirs.any { it.role == HeirRole.FULL_SISTER && it.isAsabah && !it.isMahjub }
+                        
+                        if (fullSistersCount >= 2 && !hasConsBrother && h.role == HeirRole.CONSANGUINE_SISTER) {
+                            h.isMahjub = true; h.explanation = "mahjub_by_exclusion_rules"
+                        }
+                        if (hasFullSisterAsabahWithDaughter) {
+                            h.isMahjub = true; h.explanation = "mahjub_by_stronger_heir"
+                        }
+                    }
+                    if (h.role in listOf(HeirRole.UTERINE_BROTHER, HeirRole.UTERINE_SISTER)) {
+                        if (hasChildren || heirs.any { it.role == HeirRole.PATERNAL_GRANDFATHER && !it.isMahjub }) {
+                            h.isMahjub = true; h.explanation = "mahjub_by_ascendants_descendants"
+                        }
+                    }
+                }
+                HeirRole.BROTHER_DESCENDANT -> {
+                    if (hasMaleDescendant || father != null || fb != null || heirs.any { it.role == HeirRole.CONSANGUINE_BROTHER && !it.isMahjub }) {
+                        h.isMahjub = true; h.explanation = "mahjub_by_stronger_heir"
+                    } else {
+                        val closer = heirs.filter { it.role == HeirRole.BROTHER_DESCENDANT && !it.isMahjub }
+                        if (closer.any { it.distance < h.distance }) {
+                            h.isMahjub = true; h.explanation = "mahjub_by_stronger_heir"
+                        } else if (!h.isFull && closer.any { it.distance == h.distance && it.isFull }) {
+                            h.isMahjub = true; h.explanation = "mahjub_by_stronger_heir"
+                        }
+                    }
+                }
+                HeirRole.PATERNAL_UNCLE -> {
+                    if (hasMaleDescendant || father != null || fb != null || heirs.any { it.role == HeirRole.CONSANGUINE_BROTHER && !it.isMahjub } || heirs.any { it.role == HeirRole.BROTHER_DESCENDANT && !it.isMahjub }) {
+                        h.isMahjub = true; h.explanation = "mahjub_by_stronger_heir"
+                    } else {
+                        val others = heirs.filter { it.role == HeirRole.PATERNAL_UNCLE && !it.isMahjub }
+                        if (others.any { it.distance < h.distance }) {
+                            h.isMahjub = true; h.explanation = "mahjub_by_stronger_heir"
+                        } else if (!h.isFull && others.any { it.distance == h.distance && it.isFull }) {
+                            h.isMahjub = true; h.explanation = "mahjub_by_stronger_heir"
+                        }
+                    }
+                }
+                HeirRole.PATERNAL_UNCLE_DESCENDANT -> {
+                    if (hasMaleDescendant || father != null || fb != null || heirs.any { it.role == HeirRole.CONSANGUINE_BROTHER && !it.isMahjub } || heirs.any { it.role == HeirRole.BROTHER_DESCENDANT && !it.isMahjub } || heirs.any { it.role == HeirRole.PATERNAL_UNCLE && !it.isMahjub }) {
+                        h.isMahjub = true; h.explanation = "mahjub_by_stronger_heir"
+                    } else {
+                        val others = heirs.filter { it.role == HeirRole.PATERNAL_UNCLE_DESCENDANT && !it.isMahjub }
+                        if (others.any { it.distance < h.distance }) {
+                            h.isMahjub = true; h.explanation = "mahjub_by_stronger_heir"
+                        } else if (!h.isFull && others.any { it.distance == h.distance && it.isFull }) {
+                            h.isMahjub = true; h.explanation = "mahjub_by_stronger_heir"
+                        }
+                    }
+                }
+                else -> {}
+            }
+        }
+    }
+
+    private fun assignFixedShares(heirs: List<Heir>, hasChildren: Boolean) {
+        val hasMaleDesc = heirs.any { (it.role == HeirRole.SON || (it.role == HeirRole.SON_DESCENDANT && it.gender == "M")) && !it.isMahjub }
+        val sibCount = heirs.count { !it.isMahjub && it.role in listOf(HeirRole.FULL_BROTHER, HeirRole.FULL_SISTER, HeirRole.CONSANGUINE_BROTHER, HeirRole.CONSANGUINE_SISTER, HeirRole.UTERINE_BROTHER, HeirRole.UTERINE_SISTER) }
+
+        heirs.filter { !it.isMahjub }.forEach { h ->
+            when (h.role) {
+                HeirRole.HUSBAND -> h.share = if (hasChildren) Fraction(1, 4) else Fraction(1, 2)
+                HeirRole.WIFE -> {
+                    h.share = if (hasChildren) Fraction(1, 8) else Fraction(1, 4)
+                    h.explanation = if (hasChildren) "wife_with_children" else "wife_no_children"
+                }
+                HeirRole.MOTHER -> {
+                    val spouse = heirs.find { (it.role == HeirRole.HUSBAND || it.role == HeirRole.WIFE) && !it.isMahjub }
+                    val fatherHeir = heirs.find { it.role == HeirRole.FATHER && !it.isMahjub }
+                    if (spouse != null && fatherHeir != null && !hasChildren && sibCount < 2) {
+                        val spouseShare = if (spouse.role == HeirRole.HUSBAND) Fraction(1, 2) else Fraction(1, 4)
+                        val remaining = spouseShare.denominator - spouseShare.numerator
+                        h.share = Fraction(remaining, spouseShare.denominator * 3)
+                        h.explanation = "umariyyah_case"
+                    } else {
+                        h.share = if (hasChildren || sibCount >= 2) Fraction(1, 6) else Fraction(1, 3)
+                        h.explanation = if (hasChildren || sibCount >= 2) "mother_1_6" else "mother_1_3"
+                    }
+                }
+                HeirRole.FATHER -> {
+                    if (hasMaleDesc) {
+                        h.share = Fraction(1, 6)
+                        h.explanation = "father_with_son"
+                    } else if (hasChildren) {
+                        h.share = Fraction(1, 6)
+                        h.isAsabah = true
+                        h.explanation = "father_with_daughter"
+                    } else {
+                        h.isAsabah = true
+                        h.explanation = "father_asabah"
+                    }
+                }
+                HeirRole.DAUGHTER -> {
+                    if (heirs.none { it.role == HeirRole.SON && !it.isMahjub }) {
+                        val count = heirs.count { it.role == HeirRole.DAUGHTER && !it.isMahjub }
+                        h.share = if (count == 1) Fraction(1, 2) else Fraction(2, 3)
+                        h.explanation = if (count == 1) "daughter_1_2" else "daughters_2_3"
+                    } else {
+                        h.isAsabah = true
+                        h.explanation = "daughter_with_son"
+                    }
+                }
+                HeirRole.SON -> {
+                    h.isAsabah = true
+                    h.explanation = "son_asabah"
+                }
+                HeirRole.SON_DESCENDANT -> {
+                    if (h.gender == "M") h.isAsabah = true
+                    else {
+                        val son = heirs.find { it.role == HeirRole.SON && !it.isMahjub }
+                        if (son == null) {
+                            val sisters = heirs.count { it.role == HeirRole.DAUGHTER && !it.isMahjub }
+                            val grandsonsSameLevel = heirs.count { it.role == HeirRole.SON_DESCENDANT && it.gender == "M" && it.distance == h.distance && !it.isMahjub }
+                            val grandsonsLowerLevel = heirs.count { it.role == HeirRole.SON_DESCENDANT && it.gender == "M" && it.distance > h.distance && !it.isMahjub }
+
+                            if (grandsonsSameLevel > 0 || (sisters >= 2 && grandsonsLowerLevel > 0)) {
+                                h.isAsabah = true
+                            } else if (sisters == 0) {
+                                val granddaughtersCount = heirs.count { it.role == HeirRole.SON_DESCENDANT && it.gender == "F" && it.distance == h.distance && !it.isMahjub }
+                                h.share = if (granddaughtersCount == 1) Fraction(1, 2) else Fraction(2, 3)
+                            } else if (sisters == 1) {
+                                h.share = Fraction(1, 6)
+                            }
+                        }
+                    }
+                }
+                HeirRole.UTERINE_BROTHER, HeirRole.UTERINE_SISTER -> {
+                    val uterineCount = heirs.count { (it.role == HeirRole.UTERINE_BROTHER || it.role == HeirRole.UTERINE_SISTER) && !it.isMahjub }
+                    val fullBrothers = heirs.filter { it.role == HeirRole.FULL_BROTHER && !it.isMahjub }
+                    val motherHeir = heirs.find { it.role == HeirRole.MOTHER && !it.isMahjub }
+                    val spouse = heirs.find { (it.role == HeirRole.HUSBAND || it.role == HeirRole.WIFE) && !it.isMahjub }
+                    val fatherHeir = heirs.find { it.role == HeirRole.FATHER && !it.isMahjub }
+                    val isMushtarakah = fullBrothers.isNotEmpty() && motherHeir != null && spouse != null && !hasChildren && fatherHeir == null
+                    
+                    val count = if (isMushtarakah) uterineCount + fullBrothers.size else uterineCount
+                    h.share = if (count == 1) Fraction(1, 6) else Fraction(1, 3)
+                }
+                HeirRole.FULL_SISTER -> {
+                    val brothers = heirs.filter { it.role == HeirRole.FULL_BROTHER && !it.isMahjub }
+                    if (brothers.isNotEmpty()) h.isAsabah = true
+                    else if (hasChildren && heirs.none { (it.role == HeirRole.SON || (it.role == HeirRole.SON_DESCENDANT && it.gender == "M")) && !it.isMahjub }) h.isAsabah = true
+                    else {
+                        val count = heirs.count { it.role == HeirRole.FULL_SISTER && !it.isMahjub }
+                        h.share = if (count == 1) Fraction(1, 2) else Fraction(2, 3)
+                    }
+                }
+                HeirRole.FULL_BROTHER -> {
+                    val uterineCount = heirs.count { (it.role == HeirRole.UTERINE_BROTHER || it.role == HeirRole.UTERINE_SISTER) && !it.isMahjub }
+                    val fullBrothers = heirs.filter { it.role == HeirRole.FULL_BROTHER && !it.isMahjub }
+                    val motherHeir = heirs.find { it.role == HeirRole.MOTHER && !it.isMahjub }
+                    val spouse = heirs.find { (it.role == HeirRole.HUSBAND || it.role == HeirRole.WIFE) && !it.isMahjub }
+                    val fatherHeir = heirs.find { it.role == HeirRole.FATHER && !it.isMahjub }
+
+                    val isMushtarakah = uterineCount >= 1 && motherHeir != null && spouse != null && !hasChildren && fatherHeir == null
+                    if (isMushtarakah) {
+                        h.share = Fraction(1, 3)
+                    } else {
+                        h.isAsabah = true
+                    }
+                }
+                HeirRole.CONSANGUINE_SISTER -> {
+                    val consBrothers = heirs.filter { it.role == HeirRole.CONSANGUINE_BROTHER && !it.isMahjub }
+                    if (consBrothers.isNotEmpty()) h.isAsabah = true
+                    else if (hasChildren && heirs.none { (it.role == HeirRole.SON || (it.role == HeirRole.SON_DESCENDANT && it.gender == "M")) && !it.isMahjub }) h.isAsabah = true
+                    else {
+                        val fullSisters = heirs.count { it.role == HeirRole.FULL_SISTER && !it.isMahjub }
+                        val count = heirs.count { it.role == HeirRole.CONSANGUINE_SISTER && !it.isMahjub }
+                        if (fullSisters == 0) {
+                            h.share = if (count == 1) Fraction(1, 2) else Fraction(2, 3)
+                        } else if (fullSisters == 1) {
+                            h.share = Fraction(1, 6)
+                        }
+                    }
+                }
+                HeirRole.CONSANGUINE_BROTHER -> h.isAsabah = true
+                HeirRole.GRANDMOTHER -> {
+                    h.share = Fraction(1, 6)
+                }
+                HeirRole.PATERNAL_GRANDFATHER -> {
+                    if (hasMaleDesc) h.share = Fraction(1, 6)
+                    else if (hasChildren) { h.share = Fraction(1, 6); h.isAsabah = true }
+                    else h.isAsabah = true
+                }
+                else -> { if (getPersonSex(h.person) == "M") h.isAsabah = true }
+            }
+        }
+    }
+
+    private fun findPriorityAsabahHeirs(heirs: List<Heir>): List<Heir> {
+        val aliveAsabah = heirs.filter { !it.isMahjub && it.isAsabah }
+        if (aliveAsabah.isEmpty()) return emptyList()
+
+        val priorityGroups = listOf(
+            HeirRole.SON, HeirRole.DAUGHTER, HeirRole.SON_DESCENDANT,
+            HeirRole.FATHER, HeirRole.PATERNAL_GRANDFATHER,
+            HeirRole.FULL_BROTHER, HeirRole.FULL_SISTER,
+            HeirRole.CONSANGUINE_BROTHER, HeirRole.CONSANGUINE_SISTER,
+            HeirRole.BROTHER_DESCENDANT, HeirRole.PATERNAL_UNCLE, HeirRole.PATERNAL_UNCLE_DESCENDANT
+        )
+
+        val sonDescendants = aliveAsabah.filter { it.role == HeirRole.SON_DESCENDANT }
+        val minSonDist = sonDescendants.minOfOrNull { it.distance }
+        val broDescendants = aliveAsabah.filter { it.role == HeirRole.BROTHER_DESCENDANT }
+        val minBroDist = broDescendants.minOfOrNull { it.distance }
+        val uncles = aliveAsabah.filter { it.role == HeirRole.PATERNAL_UNCLE }
+        val minUncleDist = uncles.minOfOrNull { it.distance }
+        val cousinDescendants = aliveAsabah.filter { it.role == HeirRole.PATERNAL_UNCLE_DESCENDANT }
+        val minCousinDist = cousinDescendants.minOfOrNull { it.distance }
+
+        for (role in priorityGroups) {
+            val group = aliveAsabah.filter { h ->
+                when (role) {
+                    HeirRole.SON -> h.role == HeirRole.SON
+                    HeirRole.DAUGHTER -> h.role == HeirRole.DAUGHTER
+                    HeirRole.SON_DESCENDANT -> h.role == HeirRole.SON_DESCENDANT && h.distance == minSonDist
+                    HeirRole.FATHER -> h.role == HeirRole.FATHER
+                    HeirRole.PATERNAL_GRANDFATHER -> h.role == HeirRole.PATERNAL_GRANDFATHER && h.distance == (aliveAsabah.filter { it.role == HeirRole.PATERNAL_GRANDFATHER }.minOfOrNull { it.distance } ?: 0)
+                    HeirRole.FULL_BROTHER -> h.role == HeirRole.FULL_BROTHER
+                    HeirRole.FULL_SISTER -> h.role == HeirRole.FULL_SISTER
+                    HeirRole.CONSANGUINE_BROTHER -> h.role == HeirRole.CONSANGUINE_BROTHER
+                    HeirRole.CONSANGUINE_SISTER -> h.role == HeirRole.CONSANGUINE_SISTER
+                    HeirRole.BROTHER_DESCENDANT -> h.role == HeirRole.BROTHER_DESCENDANT && h.distance == minBroDist && h.isFull == (broDescendants.filter { it.distance == minBroDist }.any { it.isFull } && h.isFull)
+                    HeirRole.PATERNAL_UNCLE -> h.role == HeirRole.PATERNAL_UNCLE && h.distance == minUncleDist && h.isFull == (uncles.filter { it.distance == minUncleDist }.any { it.isFull } && h.isFull)
+                    HeirRole.PATERNAL_UNCLE_DESCENDANT -> h.role == HeirRole.PATERNAL_UNCLE_DESCENDANT && h.distance == minCousinDist && h.isFull == (cousinDescendants.filter { it.distance == minCousinDist }.any { it.isFull } && h.isFull)
+                    else -> false
+                }
+            }
+            if (group.isNotEmpty()) {
+                if (role == HeirRole.SON || role == HeirRole.DAUGHTER) return aliveAsabah.filter { it.role == HeirRole.SON || it.role == HeirRole.DAUGHTER }
+                if (role == HeirRole.SON_DESCENDANT) return aliveAsabah.filter { it.role == HeirRole.SON_DESCENDANT && it.distance == minSonDist }
+                if (role == HeirRole.FULL_BROTHER || role == HeirRole.FULL_SISTER) return aliveAsabah.filter { it.role == HeirRole.FULL_BROTHER || it.role == HeirRole.FULL_SISTER }
+                if (role == HeirRole.CONSANGUINE_BROTHER || role == HeirRole.CONSANGUINE_SISTER) return aliveAsabah.filter { it.role == HeirRole.CONSANGUINE_BROTHER || it.role == HeirRole.CONSANGUINE_SISTER }
+                return group
+            }
+        }
+        return emptyList()
+    }
+
+    private fun distributeResidue(heirs: List<Heir>, totalFixed: Fraction) {
+        val residue = Fraction(totalFixed.denominator - totalFixed.numerator, totalFixed.denominator)
+        if (residue.numerator <= 0) return
+
+        val priorityHeirs = findPriorityAsabahHeirs(heirs)
+        if (priorityHeirs.isEmpty()) return
+
+        var totalHeads = 0L
+        priorityHeirs.forEach { h ->
+            totalHeads += if (h.gender == "M" && h.role != HeirRole.FATHER && h.role != HeirRole.PATERNAL_GRANDFATHER) 2 else 1
+        }
+
+        if (totalHeads > 0) {
+            priorityHeirs.forEach { h ->
+                val myHeads = if (h.gender == "M" && h.role != HeirRole.FATHER && h.role != HeirRole.PATERNAL_GRANDFATHER) 2 else 1
+                val myShare = Fraction(residue.numerator * myHeads, residue.denominator * totalHeads)
+                h.share = h.share.add(myShare)
+            }
+        }
+    }
+
+    private fun handleRadd(heirs: List<Heir>): CalculationStep {
+        val spouses = heirs.filter { !it.isMahjub && (it.role == HeirRole.HUSBAND || it.role == HeirRole.WIFE) }
+        val others = heirs.filter { !it.isMahjub && it.share.numerator > 0 && it.role != HeirRole.HUSBAND && it.role != HeirRole.WIFE }
+
+        if (spouses.isEmpty()) {
+            if (others.isEmpty()) return CalculationStep(StepType.RADD, 1, emptyMap())
+            val common = others.fold(1L) { acc, h -> Fraction.lcm(acc, h.share.denominator) }
+            val newBase = others.sumOf { it.share.numerator * (common / it.share.denominator) }
+            if (newBase == 0L) return CalculationStep(StepType.RADD, 1, emptyMap())
+            return CalculationStep(StepType.RADD, newBase, others.associate {
+                it.person to it.share.numerator * (common / it.share.denominator)
+            })
+        } else {
+            val totalSpouseShare = spouses.fold(Fraction(0, 1)) { acc, s -> acc.add(s.share) }.simplify()
+            val remaining = totalSpouseShare.denominator - totalSpouseShare.numerator
+            
+            val commonOthers = if (others.isEmpty()) 1L else others.fold(1L) { acc, h -> Fraction.lcm(acc, h.share.denominator) }
+            val othersMasalahSum = others.sumOf { it.share.numerator * (commonOthers / it.share.denominator) }
+            
+            val multiplier = if (othersMasalahSum == 0L) remaining else Fraction.lcm(remaining, othersMasalahSum)
+            val finalBase = totalSpouseShare.denominator * (multiplier / remaining)
+            
+            val parts = mutableMapOf<Person, Long>()
+            val spouseTotalPart = totalSpouseShare.numerator * (finalBase / totalSpouseShare.denominator)
+            spouses.forEachIndexed { index, s ->
+                // Put total spouse share in the first spouse; calculate() will distribute it later
+                parts[s.person] = if (index == 0) spouseTotalPart else 0L
+            }
+            if (othersMasalahSum > 0) {
+                // Others share the remainder proportionally to their fixed shares
+                // Actually, in Radd with spouse, the 'others' share (multiplier) 
+                // is distributed among them according to their original Radd ratio (othersMasalahSum)
+                others.forEach { parts[it.person] = (it.share.numerator * (commonOthers / it.share.denominator)) * (multiplier / othersMasalahSum) }
+            }
+            return CalculationStep(StepType.RADD, finalBase, parts)
+        }
+    }
+
+    private fun assignGroups(heirs: List<Heir>) {
+        var gid = 0
+        
+        fun getGroupKey(h: Heir): String {
+            return when (h.role) {
+                HeirRole.SON, HeirRole.DAUGHTER -> "descendants"
+                HeirRole.FULL_BROTHER, HeirRole.FULL_SISTER -> "full_siblings"
+                HeirRole.CONSANGUINE_BROTHER, HeirRole.CONSANGUINE_SISTER -> "cons_siblings"
+                HeirRole.UTERINE_BROTHER, HeirRole.UTERINE_SISTER -> "uterine_siblings"
+                HeirRole.SON_DESCENDANT -> "son_descendants_${h.distance}"
+                else -> h.role.name
+            }
+        }
+
+        heirs.filter { !it.isMahjub && (it.share.numerator > 0 || it.isAsabah) }
+            .groupBy { getGroupKey(it) }
+            .forEach { (_, group) ->
+                if (group.size > 1) {
+                    group.forEach { it.groupId = gid }
+                    gid++
+                }
+            }
+    }
+
+    private fun getSpouseFamiliesRobust(p: Person): List<Family> = gedcom.families.filter { fam -> fam.husbandRefs.any { it.ref == p.id } || fam.wifeRefs.any { it.ref == p.id } }
+    private fun getParentFamiliesRobust(p: Person): List<Family> = gedcom.families.filter { fam -> fam.childRefs.any { it.ref == p.id } }
+    private fun getFamilyHusbands(f: Family): List<Person> = f.husbandRefs.mapNotNull { r -> gedcom.getPerson(r.ref) }
+    private fun getFamilyWives(f: Family): List<Person> = f.wifeRefs.mapNotNull { r -> gedcom.getPerson(r.ref) }
+    private fun getFamilyChildren(f: Family): List<Person> = f.childRefs.mapNotNull { r -> gedcom.getPerson(r.ref) }
+    private fun getFamilySpouses(f: Family): List<Person> = (f.husbandRefs + f.wifeRefs).mapNotNull { r -> gedcom.getPerson(r.ref) }
+    private fun getPersonSex(p: Person): String = p.eventsFacts.find { it.tag == "SEX" }?.value ?: "M"
+    
+    private fun getGroupKey(h: Heir): String {
+        return when (h.role) {
+            HeirRole.SON, HeirRole.DAUGHTER -> "descendants"
+            HeirRole.FULL_BROTHER, HeirRole.FULL_SISTER -> "full_siblings"
+            HeirRole.CONSANGUINE_BROTHER, HeirRole.CONSANGUINE_SISTER -> "cons_siblings"
+            HeirRole.UTERINE_BROTHER, HeirRole.UTERINE_SISTER -> "uterine_siblings"
+            HeirRole.SON_DESCENDANT -> "son_descendants_${h.distance}"
+            else -> h.role.name
+        }
     }
 }

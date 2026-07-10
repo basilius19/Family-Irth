@@ -108,6 +108,11 @@ class DiagramFragment : BaseFragment(R.layout.diagram_fragment) {
     private val graphicNodes: MutableList<GraphicMetric> = ArrayList()
     private val loadingImages: MutableList<Pair<Media, ImageView>> = ArrayList()
 
+    companion object {
+        @JvmField
+        var staticMaxBitmapSize = 0f
+    }
+
     override fun onCreateView(inflater: LayoutInflater, container: ViewGroup?, savedInstanceState: Bundle?): View {
         super.onCreateView(inflater, container, savedInstanceState)
         density = resources.displayMetrics.density
@@ -198,6 +203,7 @@ class DiagramFragment : BaseFragment(R.layout.diagram_fragment) {
             diagramJob = lifecycleScope.launch {
                 previousJob?.cancelAndJoin()
                 val newGraph = Graph()
+                if (staticMaxBitmapSize > 0f) newGraph.setMaxBitmapSize(staticMaxBitmapSize)
                 graph = newGraph
                 moveLayout.graph = newGraph
                 withContext(Dispatchers.Default) {
@@ -242,13 +248,16 @@ class DiagramFragment : BaseFragment(R.layout.diagram_fragment) {
         do {
             delay(100) 
             var imageToLoad = false
-            for (it in loadingImages) {
-                if (it.second.tag != R.id.tag_object) {
-                    imageToLoad = true
-                    break
+            withContext(Dispatchers.Main) {
+                for (it in loadingImages) {
+                    if (it.second.tag != R.id.tag_object) {
+                        imageToLoad = true
+                        break
+                    }
                 }
             }
-        } while (imageToLoad)
+            if (!imageToLoad) break
+        } while (true)
 
         if (graphicNodes.size == 1) {
             withContext(Dispatchers.Main) {
@@ -271,10 +280,12 @@ class DiagramFragment : BaseFragment(R.layout.diagram_fragment) {
                 binding.diagramWheel.root.visibility = View.GONE
             }
         } else { 
-            graphicNodes.forEach {
-                it.measure(MeasureSpec.UNSPECIFIED, MeasureSpec.UNSPECIFIED)
-                it.metric.width = toDp(it.measuredWidth)
-                it.metric.height = toDp(it.measuredHeight)
+            withContext(Dispatchers.Main) {
+                graphicNodes.forEach {
+                    it.measure(MeasureSpec.UNSPECIFIED, MeasureSpec.UNSPECIFIED)
+                    it.metric.width = toDp(it.measuredWidth)
+                    it.metric.height = toDp(it.measuredHeight)
+                }
             }
             withContext(Dispatchers.Default) {
                 currentGraph.initNodes() 
@@ -293,11 +304,14 @@ class DiagramFragment : BaseFragment(R.layout.diagram_fragment) {
                 box.addView(backLines, 0)
                 duplicateLines = DuplicateLines(context(), currentGraph)
                 box.addView(duplicateLines, 0)
-                val fulcrumNode = fulcrumView!!.metric as PersonNode
-                val glowParams = RelativeLayout.LayoutParams(toPx(fulcrumNode.width) + glowSpace * 2, toPx(fulcrumNode.height) + glowSpace * 2)
-                glowParams.rightMargin = -glowSpace
-                glowParams.bottomMargin = -glowSpace
-                box.addView(FulcrumGlow(context()), 0, glowParams)
+                val fView = fulcrumView
+                if (fView != null) {
+                    val fulcrumNode = fView.metric as PersonNode
+                    val glowParams = RelativeLayout.LayoutParams(toPx(fulcrumNode.width) + glowSpace * 2, toPx(fulcrumNode.height) + glowSpace * 2)
+                    glowParams.rightMargin = -glowSpace
+                    glowParams.bottomMargin = -glowSpace
+                    box.addView(FulcrumGlow(context()), 0, glowParams)
+                }
                 displaceDiagram(currentGraph)
             }
         }
@@ -310,21 +324,27 @@ class DiagramFragment : BaseFragment(R.layout.diagram_fragment) {
             params.topMargin = toPx(it.metric.y)
             box.addView(it)
         }
-        val glowParams = glow!!.layoutParams as RelativeLayout.LayoutParams
-        glowParams.leftMargin = toPx(fulcrumView!!.metric.x) - glowSpace
-        glowParams.topMargin = toPx(fulcrumView!!.metric.y) - glowSpace
+        val fView = fulcrumView
+        if (fView != null) {
+            val glowParams = glow!!.layoutParams as RelativeLayout.LayoutParams
+            glowParams.leftMargin = toPx(fView.metric.x) - glowSpace
+            glowParams.topMargin = toPx(fView.metric.y) - glowSpace
+        }
         moveLayout.childWidth = toPx(currentGraph.width) + box.paddingStart * 2
         moveLayout.childHeight = toPx(currentGraph.height) + box.paddingTop * 2
-        lines.invalidate()
-        backLines.invalidate()
-        duplicateLines.invalidate()
+        lines.refresh()
+        backLines.refresh()
+        duplicateLines.refresh()
         binding.diagramWheel.root.visibility = View.GONE
         val scale = moveLayout.minimumScale()
         val padding = box.paddingTop * scale
-        moveLayout.panTo(
-            (toPx(fulcrumView!!.metric.centerX()) * scale - moveLayout.width / 2 + padding).toInt(),
-            (toPx(fulcrumView!!.metric.centerY()) * scale - moveLayout.height / 2 + padding).toInt()
-        )
+        val fMetric = fulcrumView?.metric
+        if (fMetric != null) {
+            moveLayout.panTo(
+                (toPx(fMetric.centerX()) * scale - moveLayout.width / 2 + padding).toInt(),
+                (toPx(fMetric.centerY()) * scale - moveLayout.height / 2 + padding).toInt()
+            )
+        }
     }
 
     private fun refreshAll() {
@@ -531,12 +551,13 @@ class DiagramFragment : BaseFragment(R.layout.diagram_fragment) {
         private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
         private val paths: MutableList<Path> = ArrayList() 
         private val matrix = Matrix()
+        private var lastMaxBitmap = 0f
 
         init {
             paint.style = Paint.Style.STROKE
         }
 
-        override fun invalidate() {
+        fun refresh() {
             paint.color = ResourcesCompat.getColor(resources, if (printing) R.color.diagram_lines_print else R.color.diagram_lines_screen, null)
             paths.clear() 
             for ((pathNum, lineGroup) in lineGroups.withIndex()) {
@@ -558,8 +579,9 @@ class DiagramFragment : BaseFragment(R.layout.diagram_fragment) {
             var stroke = lineStroke.toFloat()
             val dashIntervals = floatArrayOf(lineDash.toFloat(), lineDash.toFloat())
             val biggestPath = graph.biggestPathSize
-            val maxBitmap = graph.maxBitmapSize
-            if (biggestPath > maxBitmap) {
+            lastMaxBitmap = graph.maxBitmapSize
+            val maxBitmap = lastMaxBitmap
+            if (maxBitmap > 0 && biggestPath > maxBitmap) {
                 val factor = maxBitmap / biggestPath
                 matrix.setScale(factor, factor)
                 for (path in paths) {
@@ -572,16 +594,17 @@ class DiagramFragment : BaseFragment(R.layout.diagram_fragment) {
             paint.strokeWidth = stroke
             if (dashed) paint.pathEffect = DashPathEffect(dashIntervals, 0f)
 
-            val params = layoutParams as RelativeLayout.LayoutParams
-            params.width = toPx(graph.width)
-            params.height = toPx(graph.height)
-            requestLayout()
+            updateLayoutParams<RelativeLayout.LayoutParams> {
+                width = toPx(graph.width)
+                height = toPx(graph.height)
+            }
+            invalidate()
         }
 
         override fun onDraw(canvas: Canvas) {
             val biggestPath = graph.biggestPathSize
-            val maxBitmap = graph.maxBitmapSize
-            if (biggestPath > maxBitmap) {
+            val maxBitmap = lastMaxBitmap
+            if (maxBitmap > 0 && biggestPath > maxBitmap) {
                 val factor = biggestPath / maxBitmap
                 matrix.setScale(factor, factor)
                 canvas.concat(matrix)
@@ -604,7 +627,8 @@ class DiagramFragment : BaseFragment(R.layout.diagram_fragment) {
             for (i in 0..2) paths.add(Path())
         }
 
-        override fun invalidate() {
+        fun refresh() {
+            paths.forEach { it.reset() }
             for (line in currentGraph.duplicateLines) {
                 val pathNum = when (line.gender) {
                     Util.Gender.MALE -> 0
@@ -615,10 +639,11 @@ class DiagramFragment : BaseFragment(R.layout.diagram_fragment) {
                 path.moveTo(toPxFloat(line.x1), toPxFloat(line.y1))
                 path.quadTo(toPxFloat(line.x3), toPxFloat(line.y3), toPxFloat(line.x2), toPxFloat(line.y2))
             }
-            val params = layoutParams as RelativeLayout.LayoutParams
-            params.width = toPx(currentGraph.width)
-            params.height = toPx(currentGraph.height)
-            requestLayout()
+            updateLayoutParams<RelativeLayout.LayoutParams> {
+                width = toPx(currentGraph.width)
+                height = toPx(currentGraph.height)
+            }
+            invalidate()
         }
 
         override fun onDraw(canvas: Canvas) {
@@ -646,19 +671,7 @@ class DiagramFragment : BaseFragment(R.layout.diagram_fragment) {
     private fun completeSelect(fulcrum: Person, whichFamily: Int) {
         Global.indi = fulcrum.id
         Global.familyNum = whichFamily
-        binding.diagramWheel.root.visibility = View.VISIBLE
-        val previousJob = diagramJob
-        diagramJob = lifecycleScope.launch {
-            previousJob?.cancelAndJoin()
-            val newGraph = Graph()
-            graph = newGraph
-            moveLayout.graph = newGraph
-            withContext(Dispatchers.Default) {
-                newGraph.showFamily(Global.familyNum)
-                newGraph.startFrom(fulcrum)
-                drawDiagram(newGraph)
-            }
-        }
+        startDiagram()
     }
 
     private fun toDp(pixels: Int): Float {

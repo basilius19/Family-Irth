@@ -45,6 +45,7 @@ class InfoActivity : BaseActivity(R.string.info) {
         val textView = findViewById<TextView>(R.id.info_text)
         table = findViewById(R.id.info_table)
         row(getText(R.string.title), tree.title)
+        if (tree.url != null) row("URL", tree.url)
         if (Global.settings.expert) row(getText(R.string.id), tree.id.toString())
         if (!file.exists()) {
             titleView.text = getText(R.string.file)
@@ -105,6 +106,13 @@ class InfoActivity : BaseActivity(R.string.info) {
             val cell2 = TextView(this)
             cell2.gravity = if (leftToRight) Gravity.LEFT else Gravity.RIGHT
             cell2.text = text
+            if (text.startsWith("http")) {
+                cell2.setTextColor(androidx.core.content.ContextCompat.getColor(this, R.color.primary))
+                cell2.setOnClickListener {
+                    val intent = android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(text))
+                    startActivity(intent)
+                }
+            }
             row.addView(cell2)
             table.addView(row)
             rowPlaced = true // Used by header table

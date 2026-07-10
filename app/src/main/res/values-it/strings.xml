@@ -60,6 +60,9 @@
     <string name="not_memory_tree">Memoria insufficiente per questo albero.</string>
     <string name="info">Informazioni</string>
     <string name="rename">Rinomina</string>
+    <string name="rename_folder">Rinomina cartella</string>
+    <string name="move_to">Sposta in…</string>
+    <string name="move_folder_to">Sposta cartella in…</string>
     <string name="find_errors">Trova errori</string>
     <string name="share_tree">Condividi</string>
     <string name="compare">Confronta</string>

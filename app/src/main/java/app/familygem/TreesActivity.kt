@@ -8,15 +8,7 @@ import android.view.DragEvent
 import android.view.MenuItem
 import android.view.View
 import android.view.ViewGroup
-import android.widget.Button
-import android.widget.EditText
-import android.widget.FrameLayout
-import android.widget.ImageButton
-import android.widget.ListView
-import android.widget.RelativeLayout
-import android.widget.SimpleAdapter
-import android.widget.TextView
-import android.widget.Toast
+import android.widget.*
 import androidx.activity.OnBackPressedCallback
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.ActivityResult
@@ -35,13 +27,8 @@ import app.familygem.constant.FileType
 import app.familygem.main.MainActivity
 import app.familygem.merge.MergeActivity
 import app.familygem.share.SharingActivity
-import app.familygem.util.FamilyUtil
-import app.familygem.util.FileUtil
-import app.familygem.util.InsetsUtil
-import app.familygem.util.TreeUtil
-import app.familygem.util.Util
-import app.familygem.util.getBasicData
-import app.familygem.util.sex
+import app.familygem.util.*
+import app.familygem.util.Util.confirmDelete
 import app.familygem.visitor.MediaList
 import com.android.installreferrer.api.InstallReferrerClient
 import com.android.installreferrer.api.InstallReferrerStateListener
@@ -51,18 +38,7 @@ import kotlinx.coroutines.Dispatchers.Main
 import kotlinx.coroutines.GlobalScope
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import org.folg.gedcom.model.ChildRef
-import org.folg.gedcom.model.Family
-import org.folg.gedcom.model.Gedcom
-import org.folg.gedcom.model.Media
-import org.folg.gedcom.model.Note
-import org.folg.gedcom.model.ParentFamilyRef
-import org.folg.gedcom.model.Person
-import org.folg.gedcom.model.Repository
-import org.folg.gedcom.model.Source
-import org.folg.gedcom.model.SpouseFamilyRef
-import org.folg.gedcom.model.SpouseRef
-import org.folg.gedcom.model.Submitter
+import org.folg.gedcom.model.*
 import java.io.File
 
 /** Second activity visible in the app, listing all available trees. */
@@ -103,10 +79,14 @@ class TreesActivity : AppCompatActivity() {
         })
 
         lifecycleScope.launch {
+            Log.d("TreesActivity", "Populating test cases...")
             app.familyirth.TestCasesPopulator.populate()
+            Log.d("TreesActivity", "Population finished.")
             withContext(Main) {
                 updateList()
             }
+            // Trigger automatic verification
+            app.familyirth.util.InheritanceVerifier.verifyAll(this@TreesActivity)
         }
 
         // At very first startup
@@ -146,15 +126,30 @@ class TreesActivity : AppCompatActivity() {
                     treeLayout.setBackgroundColor(ResourcesCompat.getColor(resources, R.color.back_element, null))
                     titleView.text = title
                     detailView.text = data
-                    treeView.findViewById<ImageButton>(R.id.tree_menu).visibility = View.GONE
                     
-                    treeView.setOnClickListener {
-                        if (title == "📁 ..") {
-                            goUpFolder()
-                        } else {
+                    val isUpFolder = title == "📁 .."
+                    val menuButton = treeView.findViewById<ImageButton>(R.id.tree_menu)
+                    if (isUpFolder) {
+                        menuButton.visibility = View.GONE
+                    } else {
+                        menuButton.visibility = View.VISIBLE
+                        menuButton.setOnClickListener { view ->
                             val cleanName = title.removePrefix("📁 ")
-                            currentPath = (currentPath ?: "") + cleanName + "/"
-                            updateList()
+                            val folderPath = (currentPath ?: "") + cleanName + "/"
+                            val popup = PopupMenu(this@TreesActivity, view)
+                            val menu = popup.menu
+                            menu.add(0, 0, 0, R.string.rename_folder)
+                            menu.add(0, 1, 0, R.string.move_folder_to)
+                            menu.add(0, 2, 0, R.string.delete)
+                            popup.setOnMenuItemClickListener { menuItem ->
+                                when (menuItem.itemId) {
+                                    0 -> renameFolder(folderPath, cleanName)
+                                    1 -> moveFolder(folderPath, cleanName)
+                                    2 -> deleteFolder(folderPath)
+                                }
+                                true
+                            }
+                            popup.show()
                         }
                     }
                     return treeView
@@ -176,7 +171,6 @@ class TreesActivity : AppCompatActivity() {
                     treeLayout.setBackgroundColor(ResourcesCompat.getColor(resources, R.color.back_element, null))
                 }
 
-                treeView.setOnClickListener { openTree(treeId) }
                 treeLayout.visibility = if (treeId == draggedTreeId) View.INVISIBLE else View.VISIBLE
                 
                 treeView.findViewById<ImageButton>(R.id.tree_menu).setOnClickListener { view: View ->
@@ -192,7 +186,7 @@ class TreesActivity : AppCompatActivity() {
                     if (!derived && !exhausted || Global.settings.expert)
                         menu.add(0, 2, 0, R.string.rename)
                     
-                    menu.add(0, 11, 0, "Move to...")
+                    menu.add(0, 11, 0, R.string.move_to)
 
                     if (exists && (!derived || Global.settings.expert) && !exhausted)
                         menu.add(0, 3, 0, R.string.media_folders)
@@ -217,7 +211,26 @@ class TreesActivity : AppCompatActivity() {
                 return treeView
             }
         }
+        
         listView.adapter = adapter
+        listView.setOnItemClickListener { parent, _, position, _ ->
+            val item = parent.getItemAtPosition(position) as? Map<String, String> ?: return@setOnItemClickListener
+            val type = item["type"]
+            val title = item["title"]!!
+            if (type == "folder") {
+                if (title == "📁 ..") {
+                    goUpFolder()
+                } else {
+                    val cleanName = title.removePrefix("📁 ")
+                    currentPath = (currentPath ?: "") + cleanName + "/"
+                    updateList()
+                }
+            } else {
+                val treeId = item["id"]!!.toInt()
+                openTree(treeId)
+            }
+        }
+        
         updateList()
 
         if (Global.settings.backupUri == BackupViewModel.NO_URI && Global.settings.backup && Global.settings.trees.isNotEmpty()) {
@@ -243,6 +256,13 @@ class TreesActivity : AppCompatActivity() {
         bar.menu.findItem(R.id.treesMenu_settings).setOnMenuItemClickListener {
             startActivity(Intent(this, SettingsActivity::class.java))
             return@setOnMenuItemClickListener false
+        }
+        bar.menu.add(0, 99, 0, "Verify Algorithm").setOnMenuItemClickListener {
+            lifecycleScope.launch {
+                app.familyirth.util.InheritanceVerifier.verifyAll(this@TreesActivity)
+                Toast.makeText(this@TreesActivity, "Verification finished. Check Logcat.", Toast.LENGTH_LONG).show()
+            }
+            true
         }
         listView.addHeaderView(bar)
 
@@ -280,11 +300,16 @@ class TreesActivity : AppCompatActivity() {
             progress.visibility = View.VISIBLE
             if (Global.gc != null && treeId == Global.settings.openTree) { 
                 startActivity(Intent(this@TreesActivity, MainActivity::class.java))
+                progress.visibility = View.GONE
             } else {
                 lifecycleScope.launch(IO) {
-                    if (TreeUtil.openGedcom(treeId, true))
-                        startActivity(Intent(this@TreesActivity, MainActivity::class.java))
-                    else withContext(Main) { progress.visibility = View.GONE }
+                    val success = TreeUtil.openGedcom(treeId, true)
+                    withContext(Main) {
+                        progress.visibility = View.GONE
+                        if (success) {
+                            startActivity(Intent(this@TreesActivity, MainActivity::class.java))
+                        }
+                    }
                 }
             }
         }
@@ -406,7 +431,7 @@ class TreesActivity : AppCompatActivity() {
                     }
                 }
             } else if (id == 10) { 
-                Util.confirmDelete(this@TreesActivity) {
+                confirmDelete(this@TreesActivity) {
                     TreeUtil.deleteTree(treeId)
                     updateList()
                 }
@@ -440,6 +465,79 @@ class TreesActivity : AppCompatActivity() {
         updateList()
     }
 
+    private fun renameFolder(folderPath: String, oldName: String) {
+        val input = EditText(this)
+        input.setText(oldName)
+        input.setPadding(50, 20, 50, 20)
+        val container = FrameLayout(this)
+        container.addView(input)
+
+        AlertDialog.Builder(this)
+            .setTitle(R.string.rename_folder)
+            .setView(container)
+            .setPositiveButton(R.string.save) { _, _ ->
+                val newName = input.text.toString().trim()
+                if (newName.isNotEmpty() && newName != oldName) {
+                    val newFolderPath = folderPath.removeSuffix("$oldName/") + newName + "/"
+                    Global.settings.trees.forEach { tree ->
+                        if (tree.path != null && tree.path.startsWith(folderPath)) {
+                            tree.path = tree.path.replaceFirst(folderPath, newFolderPath)
+                        }
+                    }
+                    Global.settings.save()
+                    updateList()
+                }
+            }
+            .setNegativeButton(R.string.cancel, null)
+            .show()
+    }
+
+    private fun moveFolder(folderPath: String, folderName: String) {
+        val allPaths = mutableSetOf<String>()
+        allPaths.add("/")
+        Global.settings.trees.forEach {
+            val p = it.path
+            if (p != null && p.isNotEmpty()) {
+                val parts = p.trim('/').split("/")
+                var accumulated = ""
+                parts.forEach { part ->
+                    accumulated += "$part/"
+                    allPaths.add(accumulated)
+                }
+            }
+        }
+        // Exclude current folder and its subfolders from destination
+        val possiblePaths = allPaths.filter { !it.startsWith(folderPath) }.sorted()
+        val choices = possiblePaths.toTypedArray()
+
+        AlertDialog.Builder(this)
+            .setTitle(R.string.move_folder_to)
+            .setItems(choices) { _, which ->
+                val targetParentPath = choices[which]
+                val newFolderPath = if (targetParentPath == "/") "$folderName/" else "$targetParentPath$folderName/"
+                
+                Global.settings.trees.forEach { tree ->
+                    if (tree.path != null && tree.path.startsWith(folderPath)) {
+                        tree.path = tree.path.replaceFirst(folderPath, newFolderPath)
+                    }
+                }
+                Global.settings.save()
+                updateList()
+            }
+            .setNegativeButton(R.string.cancel, null)
+            .show()
+    }
+
+    private fun deleteFolder(folderPath: String) {
+        confirmDelete(this) {
+            val treesToDelete = Global.settings.trees.filter { it.path != null && it.path.startsWith(folderPath) }
+            treesToDelete.forEach { tree ->
+                TreeUtil.deleteTree(tree.id)
+            }
+            updateList()
+        }
+    }
+
     private fun showMoveToDialog(treeId: Int) {
         val tree = Global.settings.getTree(treeId) ?: return
         val allPaths = mutableSetOf<String>()
@@ -459,7 +557,7 @@ class TreesActivity : AppCompatActivity() {
         val choices = sortedPaths.toTypedArray()
         
         AlertDialog.Builder(this)
-            .setTitle("Move to...")
+            .setTitle(R.string.move_to)
             .setItems(choices) { _, which ->
                 val chosen = choices[which]
                 tree.path = if (chosen == "/") null else chosen

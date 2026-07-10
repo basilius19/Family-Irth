@@ -57,6 +57,7 @@ public class Settings {
      */
     public boolean expert;
     public boolean inheritanceSimplified;
+    public String inheritanceMadhhab;
     public boolean shareAgreement;
     public boolean premium;
     public DiagramSettings diagram;
@@ -72,6 +73,7 @@ public class Settings {
         notifyTime = "12:00";
         backup = true;
         backupUri = BackupViewModel.NO_URI;
+        inheritanceMadhhab = "joumhour";
         diagram = new DiagramSettings().init();
     }
 
@@ -209,14 +211,15 @@ public class Settings {
         public boolean backup;
         public List<Birthday> birthdays;
         public String path; // Folder path, e.g., "test-cases/basics/"
+        public String url; // Permanent link to reference (e.g. almwareeth.com)
 
         public Tree(int id, String title, int persons, int generations, String root,
                     TreeSettings settings, List<Share> shares, int grade) {
-            this(id, title, persons, generations, root, settings, shares, grade, null);
+            this(id, title, persons, generations, root, settings, shares, grade, null, null);
         }
 
         public Tree(int id, String title, int persons, int generations, String root,
-                    TreeSettings settings, List<Share> shares, int grade, String path) {
+                    TreeSettings settings, List<Share> shares, int grade, String path, String url) {
             this.id = id;
             this.title = title;
             dirs = new LinkedHashSet<>();
@@ -228,6 +231,7 @@ public class Settings {
             this.shares = shares;
             this.grade = grade;
             this.path = path;
+            this.url = url;
             backup = true;
             birthdays = new ArrayList<>();
         }

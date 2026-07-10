@@ -395,6 +395,12 @@
     <string name="heir_consanguine_sister">الأخت لأب</string>
     <string name="heir_uterine_brother">الأخ لأم</string>
     <string name="heir_uterine_sister">الأخت لأم</string>
+    <string name="heir_son_descendant">ابن ابن</string>
+    <string name="heir_paternal_grandfather">الجد لأب</string>
+    <string name="heir_grandmother">الجدة</string>
+    <string name="heir_brother_descendant">ابن الأخ</string>
+    <string name="heir_paternal_uncle">العم</string>
+    <string name="heir_paternal_uncle_descendant">ابن العم</string>
     <string name="heir_distant_relative">ذوو الأرحام</string>
     <string name="comments">تعليقات</string>
     <string name="mahjub_by_son">محجوب بالابن</string>

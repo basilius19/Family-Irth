@@ -117,6 +117,9 @@
     <string name="share_tree">Partager</string>
     <string name="find_errors">Trouver des erreurs</string>
     <string name="rename">Renommer</string>
+    <string name="rename_folder">Renommer le dossier</string>
+    <string name="move_to">Déplacer vers…</string>
+    <string name="move_folder_to">Déplacer le dossier vers…</string>
     <string name="info">Infos</string>
     <string name="open">Ouvrir</string>
     <string name="save">Sauvegarder</string>
@@ -417,6 +420,12 @@
     <string name="heir_consanguine_sister">Sœur consanguine</string>
     <string name="heir_uterine_brother">Frère utérin</string>
     <string name="heir_uterine_sister">Sœur utérine</string>
+    <string name="heir_son_descendant">Petit-enfant du fils</string>
+    <string name="heir_paternal_grandfather">Grand-père paternel</string>
+    <string name="heir_grandmother">Grand-mère</string>
+    <string name="heir_brother_descendant">Fils du frère</string>
+    <string name="heir_paternal_uncle">Oncle paternel</string>
+    <string name="heir_paternal_uncle_descendant">Fils de l\'oncle paternel</string>
     <string name="heir_distant_relative">Parent éloigné</string>
     <string name="comments">Commentaires</string>
     <string name="mahjub_by_son">Exclu par le fils</string>
