@@ -48,20 +48,22 @@ import java.util.Date
 /** Local backup manager for all trees. */
 class BackupActivity : AppCompatActivity() {
 
-    private lateinit var binding: BackupActivityBinding
+    lateinit var binding: BackupActivityBinding
     private val viewModel = Global.backupViewModel
-    private var insets = Insets.NONE
+    var insets = Insets.NONE
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
-        BackupActivityBinding.inflate(layoutInflater).run {
-            binding = this
-            setContentView(root)
-            InsetsUtil(root) {
-                backupLayout.updatePadding(left = it.left, top = it.top, right = it.right)
-                this@BackupActivity.insets = it
-            }
+        binding = BackupActivityBinding.inflate(layoutInflater)
+        setContentView(binding.root)
+        
+        InsetsUtil(binding.root) {
+            binding.backupLayout.updatePadding(left = it.left, top = it.top, right = it.right)
+            this@BackupActivity.insets = it
+        }
+
+        with(binding) {
             // Toolbar
             backupToolbar.setNavigationOnClickListener { onBackPressedDispatcher.onBackPressed() }
             backupToolbar.inflateMenu(R.menu.switcher)
@@ -72,10 +74,10 @@ class BackupActivity : AppCompatActivity() {
             switch.setOnCheckedChangeListener { _, isChecked ->
                 Global.settings.backup = isChecked
                 Global.settings.save()
-                backupContainer.visibility = if (isChecked) View.VISIBLE else View.GONE
+                backupContainer.isVisible = isChecked
             }
             if (!Global.settings.backup) {
-                backupContainer.visibility = View.GONE
+                backupContainer.isVisible = false
                 viewModel.working(false)
             }
             // Backup folder
@@ -102,33 +104,33 @@ class BackupActivity : AppCompatActivity() {
             viewModel.mainState.observe(this@BackupActivity) {
                 when (it) {
                     is MainState.Success -> {
-                        backupTitle.visibility = View.VISIBLE
+                        backupTitle.isVisible = true
                         backupTitle.setOnClickListener(pickFolder)
-                        backupText.visibility = View.VISIBLE
+                        backupText.isVisible = true
                         backupText.text = if (Global.settings.expert) Uri.decode(it.uri.toString()) else it.uri.lastPathSegment
                         backupText.setOnClickListener(pickFolder)
-                        backupButton.visibility = View.GONE
+                        backupButton.isVisible = false
                     }
                     is MainState.Error -> {
                         if (it.exception is InvalidUriException) {
-                            backupTitle.visibility = View.GONE
-                            backupText.visibility = View.GONE
-                            backupButton.visibility = View.VISIBLE
+                            backupTitle.isVisible = false
+                            backupText.isVisible = false
+                            backupButton.isVisible = true
                             backupButton.setOnClickListener(pickFolder)
                         } else {
-                            backupTitle.visibility = View.VISIBLE
+                            backupTitle.isVisible = true
                             backupTitle.setOnClickListener(pickFolder)
-                            backupText.visibility = View.VISIBLE
+                            backupText.isVisible = true
                             backupText.text = it.exception.localizedMessage
                             backupText.setOnClickListener(pickFolder)
-                            backupButton.visibility = View.GONE
+                            backupButton.isVisible = false
                         }
                     }
                 }
                 viewModel.updateState()
             }
             viewModel.loading.observe(this@BackupActivity) {
-                backupProgress.visibility = if (it) View.VISIBLE else View.GONE
+                backupProgress.isVisible = it
             }
             backupPager.adapter = PagesAdapter(this@BackupActivity)
             TabLayoutMediator(backupTabs, backupPager) { tab, position ->
@@ -146,75 +148,77 @@ class BackupActivity : AppCompatActivity() {
         override fun getItemCount() = 2
     }
 
-    /** List of trees that can be selected for backup. */
     class SaveFragment : Fragment() {
         private val viewModel = Global.backupViewModel
         override fun onCreateView(inflater: LayoutInflater, container: ViewGroup?, savedInstanceState: Bundle?): View {
-            BackupSaveFragmentBinding.inflate(layoutInflater).run {
-                viewModel.listActualTrees()
-                viewModel.saveState.observe(requireActivity()) { state ->
-                    when (state) {
-                        SaveState.Success -> {
-                            backupSaveBox.removeAllViews()
-                            viewModel.treeItems.forEach { item ->
-                                val treeView = inflater.inflate(R.layout.backup_tree_item, backupSaveBox, false)
-                                backupSaveBox.addView(treeView)
-                                val idView = treeView.findViewById<TextView>(R.id.backupTree_id)
-                                if (Global.settings.expert) idView.text = item.tree.id.toString()
-                                else idView.visibility = View.GONE
-                                treeView.findViewById<TextView>(R.id.backupTree_title).text = item.tree.title
-                                val detailView = treeView.findViewById<TextView>(R.id.backupTree_detail)
-                                detailView.text = item.detail
-                                if (item.backupDone == true)
-                                    detailView.setTextColor(getColor(requireContext(), R.color.text))
-                                else if (item.backupDone == false)
-                                    detailView.setTextColor(getColor(requireContext(), android.R.color.holo_red_dark))
-                                val checkbox = treeView.findViewById<CheckBox>(R.id.backupTree_checkbox)
-                                checkbox.isChecked = item.tree.backup
-                                checkbox.setOnClickListener {
-                                    viewModel.selectTree(item)
-                                }
-                                treeView.setOnClickListener {
-                                    viewModel.selectTree(item)
-                                    checkbox.isChecked = item.tree.backup
-                                }
+            val binding = BackupSaveFragmentBinding.inflate(inflater, container, false)
+            viewModel.listActualTrees()
+            viewModel.saveState.observe(viewLifecycleOwner) { state ->
+                when (state) {
+                    SaveState.Success -> {
+                        binding.backupSaveBox.removeAllViews()
+                        viewModel.treeItems.forEach { item ->
+                            val treeView = inflater.inflate(R.layout.backup_tree_item, binding.backupSaveBox, false)
+                            binding.backupSaveBox.addView(treeView)
+                            val idView = treeView.findViewById<TextView>(R.id.backupTree_id)
+                            if (Global.settings.expert) idView.text = item.tree.id.toString()
+                            else idView.isVisible = false
+                            treeView.findViewById<TextView>(R.id.backupTree_title).text = item.tree.title
+                            val detailView = treeView.findViewById<TextView>(R.id.backupTree_detail)
+                            detailView.text = item.detail
+                            if (item.backupDone == true)
+                                detailView.setTextColor(getColor(requireContext(), R.color.text))
+                            else if (item.backupDone == false)
+                                detailView.setTextColor(getColor(requireContext(), android.R.color.holo_red_dark))
+                            val checkbox = treeView.findViewById<CheckBox>(R.id.backupTree_checkbox)
+                            checkbox.isChecked = item.tree.backup
+                            checkbox.setOnClickListener {
+                                viewModel.selectTree(item)
                             }
-                            viewModel.working(false)
+                            treeView.setOnClickListener {
+                                viewModel.selectTree(item)
+                                checkbox.isChecked = item.tree.backup
+                            }
                         }
-                        is SaveState.Error -> {
-                            val view = TextView(requireContext())
-                            view.text = state.message
-                            view.setPadding(U.dpToPx(16F))
-                            view.gravity = Gravity.CENTER_HORIZONTAL
-                            backupSaveBox.addView(view)
-                            viewModel.working(false)
-                        }
-                        SaveState.Saving -> {
-                            viewModel.working(true)
-                            viewModel.backupSelectedTrees()
-                        }
+                        viewModel.working(false)
                     }
-                    viewModel.updateState()
+                    is SaveState.Error -> {
+                        binding.backupSaveBox.removeAllViews()
+                        val view = TextView(requireContext())
+                        view.text = state.message
+                        view.setPadding(U.dpToPx(16F))
+                        view.gravity = Gravity.CENTER_HORIZONTAL
+                        binding.backupSaveBox.addView(view)
+                        viewModel.working(false)
+                    }
+                    SaveState.Saving -> {
+                        viewModel.working(true)
+                        viewModel.backupSelectedTrees()
+                    }
                 }
-                // Backup button
-                viewModel.canBackup.observe(requireActivity()) {
-                    backupSaveButton.isEnabled = it
-                }
-                backupSaveButton.setOnClickListener {
-                    viewModel.saveState.value = SaveState.Saving
-                }
-                backupSaveLayout.updatePadding(bottom = (activity as BackupActivity).insets.bottom + U.dpToPx(30F))
-                return root
+                viewModel.updateState()
             }
+            // Backup button
+            viewModel.canBackup.observe(viewLifecycleOwner) {
+                binding.backupSaveButton.isEnabled = it
+            }
+            binding.backupSaveButton.setOnClickListener {
+                viewModel.saveState.value = SaveState.Saving
+            }
+            val bottomInset = (activity as? BackupActivity)?.insets?.bottom ?: 0
+            binding.backupSaveLayout.updatePadding(bottom = bottomInset + U.dpToPx(30F))
+            return binding.root
         }
     }
 
     /** List of recoverable backup files. */
     class RecoverFragment : Fragment() {
         private val viewModel = Global.backupViewModel
-        private lateinit var binding: BackupRecoverFragmentBinding
+        private var _binding: BackupRecoverFragmentBinding? = null
+        private val binding get() = _binding!!
+
         override fun onCreateView(inflater: LayoutInflater, container: ViewGroup?, savedInstanceState: Bundle?): View {
-            binding = BackupRecoverFragmentBinding.inflate(layoutInflater)
+            _binding = BackupRecoverFragmentBinding.inflate(inflater, container, false)
             val boxView = binding.backupRecoverBox
             viewLifecycleOwner.lifecycleScope.launch {
                 repeatOnLifecycle(Lifecycle.State.STARTED) {
@@ -243,8 +247,14 @@ class BackupActivity : AppCompatActivity() {
                 binding.backupRecoverSwipe.isRefreshing = false
             }
             viewModel.recoverState.value = RecoverState.Loading
-            binding.backupRecoverBox.updatePadding(bottom = (activity as BackupActivity).insets.bottom)
+            val bottomInset = (activity as? BackupActivity)?.insets?.bottom ?: 0
+            binding.backupRecoverBox.updatePadding(bottom = bottomInset)
             return binding.root
+        }
+
+        override fun onDestroyView() {
+            super.onDestroyView()
+            _binding = null
         }
 
         /** Makes a message appear in the layout. */
@@ -285,38 +295,38 @@ class BackupActivity : AppCompatActivity() {
                 when (item.valid) {
                     null -> { // Initial state
                         labelView.setTextColor(getColor(requireContext(), R.color.accent))
-                        recoverButton.visibility = View.GONE
+                        recoverButton.isVisible = false
                     }
                     true -> { // Valid backup
                         recoverButton.setOnClickListener { button ->
                             button.isEnabled = false
                             viewModel.working(true)
-                            val progressView = activity?.findViewById<ProgressView>(R.id.backup_progress)
-            TreeUtil.launchUnzipTree(lifecycleScope, requireContext(), null, file.uri, progressView!!, {
-                button.isEnabled = true
-                viewModel.listActualTrees()
-            }) { viewModel.working(false) }
+                            (activity as? BackupActivity)?.binding?.backupProgress?.let { progressView ->
+                                TreeUtil.launchUnzipTree(lifecycleScope, requireContext(), null, file.uri, progressView, {
+                                    button.isEnabled = true
+                                    viewModel.listActualTrees()
+                                }) { viewModel.working(false) }
+                            }
                         }
                     }
                     else -> { // Invalid backup
                         labelView.setTextColor(getColor(requireContext(), R.color.gray_text))
-                        recoverButton.visibility = View.GONE
+                        recoverButton.isVisible = false
                         backupView.findViewById<RelativeLayout>(R.id.backup_text).alpha = 0.7F
                     }
                 }
-                detailView.visibility = View.GONE
+                detailView.isVisible = false
                 // Shows or hides detail
                 backupView.setOnClickListener {
                     boxView.children.filterNot { it == backupView }.forEach {
-                        it.findViewById<LinearLayout>(R.id.backup_detail).visibility = View.GONE
+                        it.findViewById<LinearLayout>(R.id.backup_detail).isVisible = false
                         it.background = null
                     }
-                    detailView.visibility = if (detailView.isVisible) {
-                        backupView.background = null
-                        View.GONE
+                    detailView.isVisible = !detailView.isVisible
+                    backupView.background = if (detailView.isVisible) {
+                        getDrawable(requireContext(), R.drawable.generic_background)
                     } else {
-                        backupView.background = getDrawable(requireContext(), R.drawable.generic_background)
-                        View.VISIBLE
+                        null
                     }
                 }
             }

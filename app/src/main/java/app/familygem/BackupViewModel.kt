@@ -19,7 +19,6 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.yield
 import org.joda.time.LocalDateTime
 import org.joda.time.format.DateTimeFormat
-import java.io.BufferedReader
 import java.util.zip.ZipInputStream
 
 sealed class MainState {
@@ -68,9 +67,8 @@ class BackupViewModel(application: Application) : AndroidViewModel(application) 
     private var backupJob: Job? = null // The actual backup process TODO maybe each tree/backup should have its own backupJob
     private var backingFileName: String? = null // The DocumentFile we are currently backing up
 
-    /** Displays or hides progress view. */
-    fun working(hard: Boolean) {
-        loading.postValue(hard)
+    fun working(isWorking: Boolean) {
+        loading.postValue(isWorking)
     }
 
     fun displayFolder() {
@@ -105,13 +103,13 @@ class BackupViewModel(application: Application) : AndroidViewModel(application) 
 
     /** Updates backup button state. */
     fun updateState() {
-        canBackup.value = saveState.value is SaveState.Success && treeItems.any { it.tree.backup }
+        canBackup.value = saveState.value is SaveState.Success && ::treeItems.isInitialized && treeItems.any { it.tree.backup }
                 && backupJob?.isActive != true && recoverState.value !is RecoverState.Error // Could be RecoverState.Notice
     }
 
     /** Checks for errors on backup folder and tries to return it. */
     fun getBackupFolder(): DocumentFile? = try {
-        val uri = mainState.value!!.getFolder()
+        val uri = mainState.value?.getFolder() ?: throw Exception("Backup folder not set.")
         val folder = DocumentFile.fromTreeUri(context, uri) ?: throw Exception("Backup folder is invalid.")
         if (!folder.isDirectory) throw Exception("Can't access backup folder.") // Checks if not existing or not accessible
         if (context.contentResolver.persistedUriPermissions.map { it.uri }.none { it == uri }) throw Exception("Can't write on backup folder.")
@@ -125,13 +123,15 @@ class BackupViewModel(application: Application) : AndroidViewModel(application) 
     fun loadBackupFiles() = viewModelScope.launch(Dispatchers.IO) {
         getBackupFolder()?.let { folder ->
             // Displays the list of files
-            recoverState.value = if (folder.listFiles().filterNot { it.isDirectory }.isEmpty()) {
+            val files = folder.listFiles()
+            recoverState.value = if (files.isEmpty()) {
                 RecoverState.Notice("Backup folder is empty.")
             } else {
                 val items = mutableListOf<BackupItem>()
-                folder.listFiles().filter { it.isFile }.forEach { file ->
+                files.filter { it.isFile }.forEach { file ->
                     // Tree ID from the first number of file name
-                    val treeId = "^(\\d+)_".toRegex().find(file.name!!)?.groupValues?.get(1)?.toInt() ?: Int.MAX_VALUE
+                    val name = file.name ?: ""
+                    val treeId = "^(\\d+)_".toRegex().find(name)?.groupValues?.get(1)?.toInt() ?: Int.MAX_VALUE
                     items.add(BackupItem(file, treeId, "Loading..", null))
                 }
                 backupItems = items.sortedWith(compareBy({ it.treeId }, { it.documentFile.name }))
@@ -141,20 +141,27 @@ class BackupViewModel(application: Application) : AndroidViewModel(application) 
             backupItems.forEach { item ->
                 yield()
                 var valid: Boolean? = null
-                val label = if (backupJob?.isActive == true && item.documentFile.name == backingFileName) {
+                val fileName = item.documentFile.name
+                val label = if (backupJob?.isActive == true && fileName == backingFileName) {
                     "Creating backup.."
                 } else try {
-                    ZipInputStream(context.contentResolver.openInputStream(item.documentFile.uri)).use { zipInputStream ->
-                        generateSequence { zipInputStream.nextEntry }.first { it.name == "settings.json" }.let { _ ->
-                            val json = zipInputStream.bufferedReader().use(BufferedReader::readText)
-                            val zippedTree = Gson().fromJson(json, Settings.ZippedTree::class.java)
-                            return@use if (zippedTree.title != null) {
-                                valid = true; zippedTree.title!!
-                            } else {
-                                valid = false; "Missing title"
+                    context.contentResolver.openInputStream(item.documentFile.uri)?.use { inputStream ->
+                        ZipInputStream(inputStream).use { zipInputStream ->
+                            var entry = zipInputStream.nextEntry
+                            var title: String? = null
+                            while (entry != null) {
+                                if (entry.name == "settings.json") {
+                                    val json = zipInputStream.bufferedReader().readText()
+                                    val zippedTree = Gson().fromJson(json, Settings.ZippedTree::class.java)
+                                    title = zippedTree.title ?: "Missing title"
+                                    valid = zippedTree.title != null
+                                    break
+                                }
+                                entry = zipInputStream.nextEntry
                             }
+                            title ?: "Invalid backup"
                         }
-                    }
+                    } ?: "Could not open"
                 } catch (exception: Exception) {
                     valid = false
                     when (exception) {
@@ -238,7 +245,6 @@ class BackupViewModel(application: Application) : AndroidViewModel(application) 
         }
     }
 
-    /** Creates backup file for one tree. */
     private suspend fun backupTree(tree: Tree): Result<DocumentFile> {
         Log.i(TAG, "Backup of tree ${tree.id} started")
         return try {
@@ -248,8 +254,8 @@ class BackupViewModel(application: Application) : AndroidViewModel(application) 
                     val format = DateTimeFormat.forPattern("yyyyMMdd_HHmmss")
                     val date = LocalDateTime.now().toString(format)
                     backingFileName = "${tree.id}_$date.zip"
-                    val file = folder.createFile("application/zip", backingFileName!!)
-                    exporter.exportZipBackup(null, -1, file!!.uri)
+                    val file = folder.createFile("application/zip", backingFileName!!) ?: throw Exception("Could not create file")
+                    exporter.exportZipBackup(null, -1, file.uri)
                     Log.i(TAG, "Backup of tree ${tree.id} completed")
                     Result.success(folder)
                 } else throw Exception(exporter.errorMessage)
