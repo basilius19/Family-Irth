@@ -33,6 +33,7 @@ import app.familygem.constant.Gender;
 import app.familygem.constant.Relation;
 import app.familygem.util.EventUtilKt;
 import app.familygem.util.FamilyUtil;
+import app.familygem.util.PersonUtil;
 import app.familygem.util.TreeUtil;
 
 public class PersonEditorActivity extends BaseActivity {
@@ -296,27 +297,6 @@ public class PersonEditorActivity extends BaseActivity {
         findViewById(R.id.editor_death).setVisibility(View.VISIBLE);
     }
 
-    private void saveFact(Person person, String tag, String value) {
-        boolean found = false;
-        for (EventFact fact : person.getEventsFacts()) {
-            if (fact.getTag().equals(tag)) {
-                if (value == null) {
-                    person.getEventsFacts().remove(fact);
-                } else {
-                    fact.setValue(value);
-                }
-                found = true;
-                break;
-            }
-        }
-        if (!found && value != null) {
-            EventFact fact = new EventFact();
-            fact.setTag(tag);
-            fact.setValue(value);
-            person.addEventFact(fact);
-        }
-    }
-
     private void save() {
         if (!TreeUtil.INSTANCE.isGlobalGedcomOk(this::save)) return; // A crash occurred because gc was null here
 
@@ -442,18 +422,18 @@ public class PersonEditorActivity extends BaseActivity {
         else if (religionChristianity.isChecked()) religion = "Christianity";
         else if (religionJudaism.isChecked()) religion = "Judaism";
         else if (religionOther.isChecked()) religion = "Other";
-        saveFact(person, "RELI", religion);
+        PersonUtil.saveFact(person, "RELI", religion);
 
         // Freedom
         String freedom = null;
         if (freedomFree.isChecked()) freedom = "Free";
         else if (freedomSlave.isChecked()) freedom = "Slave";
-        saveFact(person, "_FREE", freedom);
+        PersonUtil.saveFact(person, "_FREE", freedom);
 
         // Boolean switches
-        saveFact(person, "_PREG", pregnantSwitch.isChecked() ? "Y" : null);
-        saveFact(person, "_DISA", disappearedSwitch.isChecked() ? "Y" : null);
-        saveFact(person, "_HERM", hermaphroditeSwitch.isChecked() ? "Y" : null);
+        PersonUtil.saveFact(person, "_PREG", pregnantSwitch.isChecked() ? "Y" : null);
+        PersonUtil.saveFact(person, "_DISA", disappearedSwitch.isChecked() ? "Y" : null);
+        PersonUtil.saveFact(person, "_HERM", hermaphroditeSwitch.isChecked() ? "Y" : null);
 
         // Finalization of new person
         Object[] modifications = {person, null}; // The null is used to receive a possible Family

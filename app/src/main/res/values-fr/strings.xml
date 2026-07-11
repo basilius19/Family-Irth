@@ -460,4 +460,6 @@
     <string name="pregnant">Enceinte</string>
     <string name="disappeared">Disparue</string>
     <string name="hermaphrodite">Hermaphrodite</string>
+    <string name="display_icon_bar">Affichage de la barre</string>
+    <string name="interactive_icon_bar">Interactivité de la barre</string>
 </resources>

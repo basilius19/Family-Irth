@@ -188,6 +188,8 @@
     <string name="uncles_cousins">Uncles and cousins</string>
     <string name="numbers">Numbers</string>
     <string name="duplicates_lines">Duplicates lines</string>
+    <string name="display_icon_bar">Display icon bar</string>
+    <string name="interactive_icon_bar">Interactive icon bar</string>
     <string name="order_by">Sort by</string>
     <string name="id">ID</string>
     <string name="surname">Surname</string>

@@ -21,8 +21,11 @@ import android.view.MotionEvent
 import android.view.View
 import android.view.View.MeasureSpec
 import android.view.ViewGroup
+import android.view.View.GONE
+import android.view.View.VISIBLE
 import android.widget.ImageButton
 import android.widget.ImageView
+import android.widget.LinearLayout
 import android.widget.RelativeLayout
 import android.widget.TextView
 import android.widget.Toast
@@ -80,6 +83,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import org.folg.gedcom.model.EventFact
 import org.folg.gedcom.model.Family
 import org.folg.gedcom.model.Media
 import org.folg.gedcom.model.Person
@@ -457,6 +461,96 @@ class DiagramFragment : BaseFragment(R.layout.diagram_fragment) {
             val data = U.twoDates(person, true)
             if (data.isEmpty()) dataView.visibility = GONE else dataView.text = data
             if (!U.isDead(person)) findViewById<View>(R.id.card_mourn).visibility = GONE
+            
+            if (Global.settings.diagram.displayIconBar) {
+                val iconBar = findViewById<LinearLayout>(R.id.card_icon_bar)
+                iconBar.visibility = VISIBLE
+                val iconLife = findViewById<ImageView>(R.id.icon_life)
+                val iconReligion = findViewById<ImageView>(R.id.icon_religion)
+                val iconLiberty = findViewById<ImageView>(R.id.icon_liberty)
+                val iconPregnancy = findViewById<ImageView>(R.id.icon_pregnancy)
+                val iconMissing = findViewById<ImageView>(R.id.icon_missing)
+                val iconHermaphrodite = findViewById<ImageView>(R.id.icon_hermaphrodite)
+
+                fun updateIcons() {
+                    // Life
+                    val isDead = U.isDead(person)
+                    iconLife.setImageResource(if (isDead) R.drawable.defunto else R.drawable.menu_persona)
+                    findViewById<View>(R.id.card_mourn).visibility = if (isDead) VISIBLE else GONE
+                    // Religion
+                    val religionFact = person.eventsFacts.find { it.tag == "RELI" }?.value
+                    iconReligion.setImageResource(when(religionFact?.lowercase()) {
+                        "islam" -> R.drawable.ic_religion_islam
+                        "christianity" -> R.drawable.ic_religion_christianity
+                        "judaism" -> R.drawable.ic_religion_judaism
+                        else -> R.drawable.ic_religion_other
+                    })
+                    // Liberty
+                    val freedomFact = person.eventsFacts.find { it.tag == "_FREE" }?.value
+                    iconLiberty.setImageResource(if ("slave".equals(freedomFact, true)) R.drawable.ic_freedom_slave else R.drawable.ic_freedom_free)
+                    // Pregnancy
+                    val isPreg = person.eventsFacts.any { it.tag == "_PREG" && it.value == "Y" }
+                    iconPregnancy.visibility = if (isPreg || Global.settings.diagram.interactiveIconBar) VISIBLE else GONE
+                    iconPregnancy.alpha = if (isPreg) 1f else 0.3f
+                    // Missing
+                    val isDisa = person.eventsFacts.any { it.tag == "_DISA" && it.value == "Y" }
+                    iconMissing.visibility = if (isDisa || Global.settings.diagram.interactiveIconBar) VISIBLE else GONE
+                    iconMissing.alpha = if (isDisa) 1f else 0.3f
+                    // Hermaphrodite
+                    val isHerm = person.eventsFacts.any { it.tag == "_HERM" && it.value == "Y" }
+                    iconHermaphrodite.visibility = if (isHerm || Global.settings.diagram.interactiveIconBar) VISIBLE else GONE
+                    iconHermaphrodite.alpha = if (isHerm) 1f else 0.3f
+                }
+                updateIcons()
+
+                if (Global.settings.diagram.interactiveIconBar) {
+                    iconLife.setOnClickListener {
+                        if (U.isDead(person)) person.eventsFacts.removeAll { it.tag == "DEAT" }
+                        else {
+                            val death = EventFact()
+                            death.tag = "DEAT"
+                            person.addEventFact(death)
+                        }
+                        TreeUtil.save(true, person)
+                        updateIcons()
+                    }
+                    iconReligion.setOnClickListener {
+                        val religions = listOf("Islam", "Christianity", "Judaism", "Other")
+                        val current = person.eventsFacts.find { it.tag == "RELI" }?.value ?: "Islam"
+                        var nextIndex = religions.indexOfFirst { it.equals(current, true) } + 1
+                        if (nextIndex >= religions.size) nextIndex = 0
+                        PersonUtil.saveFact(person, "RELI", religions[nextIndex])
+                        TreeUtil.save(true, person)
+                        updateIcons()
+                    }
+                    iconLiberty.setOnClickListener {
+                        val current = person.eventsFacts.find { it.tag == "_FREE" }?.value ?: "Free"
+                        val next = if ("free".equals(current, true)) "Slave" else "Free"
+                        PersonUtil.saveFact(person, "_FREE", next)
+                        TreeUtil.save(true, person)
+                        updateIcons()
+                    }
+                    iconPregnancy.setOnClickListener {
+                        val isPreg = person.eventsFacts.any { it.tag == "_PREG" && it.value == "Y" }
+                        PersonUtil.saveFact(person, "_PREG", if (isPreg) null else "Y")
+                        TreeUtil.save(true, person)
+                        updateIcons()
+                    }
+                    iconMissing.setOnClickListener {
+                        val isDisa = person.eventsFacts.any { it.tag == "_DISA" && it.value == "Y" }
+                        PersonUtil.saveFact(person, "_DISA", if (isDisa) null else "Y")
+                        TreeUtil.save(true, person)
+                        updateIcons()
+                    }
+                    iconHermaphrodite.setOnClickListener {
+                        val isHerm = person.eventsFacts.any { it.tag == "_HERM" && it.value == "Y" }
+                        PersonUtil.saveFact(person, "_HERM", if (isHerm) null else "Y")
+                        TreeUtil.save(true, person)
+                        updateIcons()
+                    }
+                }
+            }
+
             layoutDirection = LAYOUT_DIRECTION_LOCALE
             registerForContextMenu(this)
             setOnClickListener {

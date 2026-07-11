@@ -14,6 +14,7 @@ import app.familygem.constant.Relation
 import app.familygem.constant.Status
 import app.familygem.detail.FamilyActivity
 import app.familygem.profile.ProfileActivity
+import org.folg.gedcom.model.EventFact
 import org.folg.gedcom.model.Family
 import org.folg.gedcom.model.Person
 
@@ -215,6 +216,30 @@ object PersonUtil {
                     TreeUtil.save(true, person)
                 }.show()
             }
+        }
+    }
+
+    @JvmStatic
+    fun saveFact(person: Person, tag: String, value: String?) {
+        var found = false
+        val iterator = person.eventsFacts.iterator()
+        while (iterator.hasNext()) {
+            val fact = iterator.next()
+            if (fact.tag == tag) {
+                if (value == null) {
+                    iterator.remove()
+                } else {
+                    fact.value = value
+                }
+                found = true
+                break
+            }
+        }
+        if (!found && value != null) {
+            val fact = EventFact()
+            fact.tag = tag
+            fact.value = value
+            person.addEventFact(fact)
         }
     }
 }

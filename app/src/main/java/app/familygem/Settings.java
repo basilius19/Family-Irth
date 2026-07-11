@@ -161,6 +161,8 @@ public class Settings {
         public boolean spouses;
         public boolean numbers; // Little numbers
         public boolean duplicates; // Duplicates lines
+        public boolean displayIconBar;
+        public boolean interactiveIconBar;
 
         // Default values
         DiagramSettings init() {
@@ -172,6 +174,8 @@ public class Settings {
             spouses = true;
             numbers = true;
             duplicates = false;
+            displayIconBar = false;
+            interactiveIconBar = false;
             return this;
         }
     }

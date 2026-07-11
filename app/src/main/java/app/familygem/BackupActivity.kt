@@ -48,7 +48,7 @@ import java.util.Date
 /** Local backup manager for all trees. */
 class BackupActivity : AppCompatActivity() {
 
-    lateinit var binding: BackupActivityBinding
+        lateinit var binding: BackupActivityBinding
     private val viewModel = Global.backupViewModel
     var insets = Insets.NONE
 
