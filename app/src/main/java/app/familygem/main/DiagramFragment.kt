@@ -10,7 +10,6 @@ import android.graphics.Matrix
 import android.graphics.Paint
 import android.graphics.Path
 import android.graphics.pdf.PdfDocument
-import android.os.Build
 import android.os.Bundle
 import android.view.ContextMenu
 import android.view.DragEvent
@@ -210,7 +209,7 @@ class DiagramFragment : BaseFragment(R.layout.diagram_fragment) {
             diagramJob = lifecycleScope.launch {
                 previousJob?.cancelAndJoin()
                 val newGraph = Graph()
-                if (staticMaxBitmapSize > 0f) newGraph.setMaxBitmapSize(staticMaxBitmapSize)
+                if (staticMaxBitmapSize > 0f) newGraph.maxBitmapSize = staticMaxBitmapSize
                 graph = newGraph
                 moveLayout.graph = newGraph
                 withContext(Dispatchers.Default) {
@@ -492,7 +491,7 @@ class DiagramFragment : BaseFragment(R.layout.diagram_fragment) {
                         else -> heirShare.label
                     }
                     
-                    inheritanceView.text = "$label\n${heirShare.finalPart}/${heirShare.finalBase}\n$percentage"
+                    inheritanceView.text = getString(R.string.inheritance_display, label, heirShare.finalPart, heirShare.finalBase, percentage)
                 }
             }
             

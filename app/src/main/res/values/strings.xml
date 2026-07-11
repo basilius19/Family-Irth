@@ -191,6 +191,7 @@
     <string name="display_icon_bar">Display icon bar</string>
     <string name="interactive_icon_bar">Interactive icon bar</string>
     <string name="show_inheritance">Show inheritance</string>
+    <string name="inheritance_display">%1$s\n%2$d/%3$d\n%4$s</string>
     <string name="order_by">Sort by</string>
     <string name="id">ID</string>
     <string name="surname">Surname</string>
