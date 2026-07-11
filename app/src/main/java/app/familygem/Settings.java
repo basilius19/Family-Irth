@@ -58,6 +58,7 @@ public class Settings {
     public boolean expert;
     public boolean inheritanceSimplified;
     public String inheritanceMadhhab;
+    public String inheritanceOmariyatayn;
     public boolean shareAgreement;
     public boolean premium;
     public DiagramSettings diagram;
@@ -74,6 +75,7 @@ public class Settings {
         backup = true;
         backupUri = BackupViewModel.NO_URI;
         inheritanceMadhhab = "joumhour";
+        inheritanceOmariyatayn = "joumhour";
         diagram = new DiagramSettings().init();
     }
 

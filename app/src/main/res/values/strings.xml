@@ -449,6 +449,9 @@
     <string name="madhhab_maliki" translatable="false">Maliki</string>
     <string name="madhhab_shafi" translatable="false">Shafi\'i</string>
     <string name="madhhab_hanbali" translatable="false">Hanbali</string>
+    <string name="omariyatayn">Omariyatayn</string>
+    <string name="omariyatayn_omar">Jumhur (Omar)</string>
+    <string name="omariyatayn_ibn_abbas">Abdullah ibn Abbas</string>
     <string name="amount">Amount</string>
     <string name="awl">Awl</string>
     <string name="radd">Radd</string>

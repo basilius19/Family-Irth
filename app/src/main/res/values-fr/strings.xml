@@ -402,6 +402,9 @@
     <string name="mode_simplified">Simplifié</string>
     <string name="mode_full">Complet (Étudiant)</string>
     <string name="amount">Montant</string>
+    <string name="omariyatayn">Omariyatayn</string>
+    <string name="omariyatayn_omar">Joumhour (Omar)</string>
+    <string name="omariyatayn_ibn_abbas">Abdellah ibn Abbas</string>
     <string name="awl">Awl</string>
     <string name="radd">Radd</string>
     <string name="tashih">Tashih</string>

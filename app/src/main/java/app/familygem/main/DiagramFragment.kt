@@ -134,8 +134,8 @@ class DiagramFragment : BaseFragment(R.layout.diagram_fragment) {
         binding.diagramOptions.setOnClickListener {
             val settings = PopupMenu(context(), it)
             val menu = settings.menu
-            menu.add(0, 0, 0, R.string.diagram_settings)
             menu.add(0, 3, 0, R.string.inheritance_settings)
+            menu.add(0, 0, 0, R.string.diagram_settings)
             if (Global.gc.people.isNotEmpty()) {
                 menu.add(0, 1, 0, R.string.export_png)
                 menu.add(0, 2, 0, R.string.export_pdf)
@@ -338,6 +338,22 @@ class DiagramFragment : BaseFragment(R.layout.diagram_fragment) {
         }
     }
 
+    private fun refreshInheritance() {
+        if (!Global.settings.diagram.showInheritance) {
+            graphicNodes.forEach { if (it is GraphicPerson) it.findViewById<View>(R.id.card_inheritance).visibility = GONE }
+            return
+        }
+        val fulcrumPerson = graph.personNodes.find { it.isFulcrumNode }?.person ?: Global.gc.getPerson(Global.indi)
+        inheritanceResult = if (fulcrumPerson != null) {
+            try {
+                InheritanceCalculator(Global.gc).calculate(fulcrumPerson)
+            } catch (e: Exception) {
+                null
+            }
+        } else null
+        graphicNodes.forEach { if (it is GraphicPerson) it.updateInheritance() }
+    }
+
     private fun displaceDiagram(currentGraph: Graph) {
         graphicNodes.forEach {
             val params = it.layoutParams as RelativeLayout.LayoutParams
@@ -449,10 +465,10 @@ class DiagramFragment : BaseFragment(R.layout.diagram_fragment) {
     }
 
     inner class GraphicPerson(context: Context, personNode: PersonNode) : GraphicMetric(context, personNode) {
+        private val person = personNode.person
         var background: ImageView
 
         init {
-            val person = personNode.person
             id = U.extractNum(person.id)
             LayoutInflater.from(context).inflate(R.layout.diagram_card, this, true)
             val border = findViewById<View>(R.id.card_border)
@@ -478,22 +494,7 @@ class DiagramFragment : BaseFragment(R.layout.diagram_fragment) {
             if (data.isEmpty()) dataView.visibility = GONE else dataView.text = data
             if (!U.isDead(person)) findViewById<View>(R.id.card_mourn).visibility = GONE
 
-            inheritanceResult?.let { result ->
-                val heirShare = result.heirs.find { it.person.id == person.id }
-                if (heirShare != null) {
-                    val inheritanceView = findViewById<TextView>(R.id.card_inheritance)
-                    inheritanceView.visibility = VISIBLE
-                    val percentage = String.format(Locale.getDefault(), "%.1f%%", (heirShare.finalPart.toDouble() / heirShare.finalBase.toDouble()) * 100)
-                    
-                    val label = when (heirShare.label) {
-                        "0" -> getString(R.string.mahjub)
-                        "reste" -> getString(R.string.asabah)
-                        else -> heirShare.label
-                    }
-                    
-                    inheritanceView.text = getString(R.string.inheritance_display, label, heirShare.finalPart, heirShare.finalBase, percentage)
-                }
-            }
+            inheritanceResult?.let { updateInheritance() }
             
             if (Global.settings.diagram.displayIconBar) {
                 val iconBar = findViewById<LinearLayout>(R.id.card_icon_bar)
@@ -547,6 +548,7 @@ class DiagramFragment : BaseFragment(R.layout.diagram_fragment) {
                         }
                         TreeUtil.save(true, person)
                         updateIcons()
+                        refreshInheritance()
                     }
                     iconReligion.setOnClickListener {
                         val religions = listOf("Islam", "Christianity", "Judaism", "Other")
@@ -556,6 +558,7 @@ class DiagramFragment : BaseFragment(R.layout.diagram_fragment) {
                         PersonUtil.saveFact(person, "RELI", religions[nextIndex])
                         TreeUtil.save(true, person)
                         updateIcons()
+                        refreshInheritance()
                     }
                     iconLiberty.setOnClickListener {
                         val current = person.eventsFacts.find { it.tag == "_FREE" }?.value ?: "Free"
@@ -563,18 +566,21 @@ class DiagramFragment : BaseFragment(R.layout.diagram_fragment) {
                         PersonUtil.saveFact(person, "_FREE", next)
                         TreeUtil.save(true, person)
                         updateIcons()
+                        refreshInheritance()
                     }
                     iconMissing.setOnClickListener {
                         val isDisa = person.eventsFacts.any { it.tag == "_DISA" && it.value == "Y" }
                         PersonUtil.saveFact(person, "_DISA", if (isDisa) null else "Y")
                         TreeUtil.save(true, person)
                         updateIcons()
+                        refreshInheritance()
                     }
                     iconHermaphrodite.setOnClickListener {
                         val isHerm = person.eventsFacts.any { it.tag == "_HERM" && it.value == "Y" }
                         PersonUtil.saveFact(person, "_HERM", if (isHerm) null else "Y")
                         TreeUtil.save(true, person)
                         updateIcons()
+                        refreshInheritance()
                     }
                     iconPregnancy.setOnClickListener {
                         if (person.sex.isFemale()) {
@@ -582,6 +588,7 @@ class DiagramFragment : BaseFragment(R.layout.diagram_fragment) {
                             PersonUtil.saveFact(person, "_PREG", if (isPreg) null else "Y")
                             TreeUtil.save(true, person)
                             updateIcons()
+                            refreshInheritance()
                         }
                     }
                 }
@@ -598,6 +605,30 @@ class DiagramFragment : BaseFragment(R.layout.diagram_fragment) {
                         clickCard(person)
                     }
                 }
+            }
+        }
+
+        fun updateInheritance() {
+            val inheritanceView = findViewById<TextView>(R.id.card_inheritance)
+            val heirShare = inheritanceResult?.heirs?.find { it.person.id == person.id }
+            if (heirShare != null) {
+                inheritanceView.visibility = VISIBLE
+                val percentage = String.format(Locale.getDefault(), "%.1f%%", (heirShare.finalPart.toDouble() / heirShare.finalBase.toDouble()) * 100)
+                val label = when (heirShare.label) {
+                    "0" -> getString(R.string.mahjub)
+                    "reste" -> getString(R.string.asabah)
+                    "1/3 residue" -> if (Locale.getDefault().language == "fr") "1/3 du reste" else "1/3 " + getString(R.string.residue).lowercase()
+                    else -> {
+                        if (heirShare.label.endsWith(" + residue")) {
+                            heirShare.label.replace("residue", getString(R.string.residue).lowercase())
+                        } else {
+                            heirShare.label
+                        }
+                    }
+                }
+                inheritanceView.text = getString(R.string.inheritance_display, label, heirShare.finalPart, heirShare.finalBase, percentage)
+            } else {
+                inheritanceView.visibility = GONE
             }
         }
 
@@ -650,6 +681,7 @@ class DiagramFragment : BaseFragment(R.layout.diagram_fragment) {
     }
 
     inner class GraphicMiniCard(context: Context, personNode: PersonNode) : GraphicMetric(context, personNode) {
+        private val person = personNode.person
         private val layout: RelativeLayout
 
         init {
@@ -657,15 +689,41 @@ class DiagramFragment : BaseFragment(R.layout.diagram_fragment) {
             layout = findViewById(R.id.minicard)
             val miniCardText = findViewById<TextView>(R.id.minicard_text)
             miniCardText.text = if (personNode.amount > 100) "100+" else personNode.amount.toString()
-            val sex = personNode.person.sex
+            val sex = person.sex
             if (sex.isMale()) miniCardText.setBackgroundResource(R.drawable.person_border_male)
             else if (sex.isFemale()) miniCardText.setBackgroundResource(R.drawable.person_border_female)
-            if (personNode.person.id == Global.indi) {
+            if (person.id == Global.indi) {
                 layout.setBackgroundResource(R.drawable.person_background_selected)
             } else if (personNode.acquired) {
                 layout.setBackgroundResource(R.drawable.person_background_partner)
             }
-            setOnClickListener { if (diagramJob == null || !diagramJob!!.isActive) clickCard(personNode.person) }
+            setOnClickListener { if (diagramJob == null || !diagramJob!!.isActive) clickCard(person) }
+            
+            inheritanceResult?.let { updateInheritance() }
+        }
+
+        fun updateInheritance() {
+            val inheritanceView = findViewById<TextView>(R.id.card_inheritance) ?: return
+            val heirShare = inheritanceResult?.heirs?.find { it.person.id == person.id }
+            if (heirShare != null) {
+                inheritanceView.visibility = VISIBLE
+                val percentage = String.format(Locale.getDefault(), "%.1f%%", (heirShare.finalPart.toDouble() / heirShare.finalBase.toDouble()) * 100)
+                val label = when (heirShare.label) {
+                    "0" -> getString(R.string.mahjub)
+                    "reste" -> getString(R.string.asabah)
+                    "1/3 residue" -> if (Locale.getDefault().language == "fr") "1/3 du reste" else "1/3 " + getString(R.string.residue).lowercase()
+                    else -> {
+                        if (heirShare.label.endsWith(" + residue")) {
+                            heirShare.label.replace("residue", getString(R.string.residue).lowercase())
+                        } else {
+                            heirShare.label
+                        }
+                    }
+                }
+                inheritanceView.text = getString(R.string.inheritance_display, label, heirShare.finalPart, heirShare.finalBase, percentage)
+            } else {
+                inheritanceView.visibility = GONE
+            }
         }
 
         override fun invalidate() {

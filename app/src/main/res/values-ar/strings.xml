@@ -377,6 +377,9 @@
     <string name="display_mode">وضع العرض</string>
     <string name="mode_simplified">مبسط</string>
     <string name="mode_full">كامل (طالب علم)</string>
+    <string name="omariyatayn">العُمريتان</string>
+    <string name="omariyatayn_omar">الجمهور (عمر)</string>
+    <string name="omariyatayn_ibn_abbas">عبد الله بن عباس</string>
     <string name="amount">المبلغ</string>
     <string name="awl">عول</string>
     <string name="radd">رد</string>

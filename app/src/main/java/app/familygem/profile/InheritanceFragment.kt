@@ -159,12 +159,19 @@ class InheritanceFragment : BaseFragment() {
 
             if (!simplified) {
                 // Share label - Merged
-                var label = heirShare.label
-                if (label == "Maḥjūb") label = getString(R.string.mahjub)
-                // Use "reste" literally if requested
-                if (label.contains("Residue") || label.contains("Reste") || label.contains("reste")) {
-                    label = "reste"
+                var label = when (heirShare.label) {
+                    "0" -> getString(R.string.mahjub)
+                    "reste" -> getString(R.string.asabah)
+                    "1/3 residue" -> if (Locale.getDefault().language == "fr") "1/3 du reste" else "1/3 " + getString(R.string.residue).lowercase()
+                    else -> {
+                        if (heirShare.label.endsWith(" + residue")) {
+                            heirShare.label.replace("residue", getString(R.string.residue).lowercase())
+                        } else {
+                            heirShare.label
+                        }
+                    }
                 }
+
                 if (label.contains("(2:1)")) {
                     label = label.replace("(2:1)", "\n(${getString(R.string.ratio_2_1)})")
                 }

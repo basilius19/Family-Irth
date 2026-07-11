@@ -19,6 +19,26 @@ class InheritanceSettingsActivity : BaseActivity(R.string.inheritance_settings) 
         binding = InheritanceSettingsActivityBinding.inflate(layoutInflater)
         setContent(binding.root)
 
+        val showInheritance = binding.inheritanceSettingsShowInheritance
+        showInheritance.isChecked = Global.settings.diagram.showInheritance
+        showInheritance.setOnCheckedChangeListener { _, _ ->
+            maySave = true
+        }
+
+        val displayIconBar = binding.inheritanceSettingsDisplayIconBar
+        displayIconBar.isChecked = Global.settings.diagram.displayIconBar
+        displayIconBar.setOnCheckedChangeListener { _, isChecked ->
+            binding.inheritanceSettingsInteractiveIconBar.isEnabled = isChecked
+            maySave = true
+        }
+
+        val interactiveIconBar = binding.inheritanceSettingsInteractiveIconBar
+        interactiveIconBar.isChecked = Global.settings.diagram.interactiveIconBar
+        interactiveIconBar.isEnabled = displayIconBar.isChecked
+        interactiveIconBar.setOnCheckedChangeListener { _, _ ->
+            maySave = true
+        }
+
         val simplified = binding.inheritanceSettingsSimplified
         simplified.isChecked = Global.settings.inheritanceSimplified
         simplified.setOnCheckedChangeListener { _, _ ->
@@ -39,11 +59,26 @@ class InheritanceSettingsActivity : BaseActivity(R.string.inheritance_settings) 
         group.setOnCheckedChangeListener { _, _ ->
             maySave = true
         }
+
+        val omariyataynGroup = binding.inheritanceSettingsOmariyataynGroup
+        val currentOmariyatayn = Global.settings.inheritanceOmariyatayn
+        val currentOmariyataynId = when (currentOmariyatayn) {
+            "joumhour" -> R.id.omariyatayn_omar
+            "ibn_abbas" -> R.id.omariyatayn_ibn_abbas
+            else -> R.id.omariyatayn_omar
+        }
+        omariyataynGroup.check(currentOmariyataynId)
+        omariyataynGroup.setOnCheckedChangeListener { _, _ ->
+            maySave = true
+        }
     }
 
     override fun onPause() {
         super.onPause()
         if (maySave) {
+            Global.settings.diagram.showInheritance = binding.inheritanceSettingsShowInheritance.isChecked
+            Global.settings.diagram.displayIconBar = binding.inheritanceSettingsDisplayIconBar.isChecked
+            Global.settings.diagram.interactiveIconBar = binding.inheritanceSettingsInteractiveIconBar.isChecked
             Global.settings.inheritanceSimplified = binding.inheritanceSettingsSimplified.isChecked
             val selectedId = binding.inheritanceSettingsMadhhabGroup.checkedRadioButtonId
             Global.settings.inheritanceMadhhab = when (selectedId) {
@@ -52,6 +87,12 @@ class InheritanceSettingsActivity : BaseActivity(R.string.inheritance_settings) 
                 R.id.madhhab_maliki -> "maliki"
                 R.id.madhhab_chafi3i -> "chafi3i"
                 R.id.madhhab_hanbali -> "hanbali"
+                else -> "joumhour"
+            }
+            val selectedOmariyataynId = binding.inheritanceSettingsOmariyataynGroup.checkedRadioButtonId
+            Global.settings.inheritanceOmariyatayn = when (selectedOmariyataynId) {
+                R.id.omariyatayn_omar -> "joumhour"
+                R.id.omariyatayn_ibn_abbas -> "ibn_abbas"
                 else -> "joumhour"
             }
             Global.settings.save()

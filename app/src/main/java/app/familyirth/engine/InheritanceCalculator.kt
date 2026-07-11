@@ -1,5 +1,6 @@
 package app.familyirth.engine
 
+import app.familygem.Global
 import app.familygem.U
 import org.folg.gedcom.model.Family
 import org.folg.gedcom.model.Gedcom
@@ -222,8 +223,12 @@ class InheritanceCalculator(val gedcom: Gedcom) {
             val groupHeirs = if (h.groupId == -1) listOf(h) else heirs.filter { it.groupId == h.groupId && !it.isMahjub }
             val firstInGroup = groupHeirs.firstOrNull()
             
-            val groupLabel = if (h.isMahjub) "0" 
-                             else if (h.isAsabah) "reste"
+            val groupLabel = if (h.isMahjub) "0"
+                             else if (h.explanation == "umariyyah_case") "1/3 residue"
+                             else if (h.isAsabah) {
+                                 if (h.share.numerator > 0) "${h.share.simplify()} + residue"
+                                 else "reste"
+                             }
                              else if (h.share.numerator == 0L) "0" 
                              else firstInGroup?.share?.simplify()?.toString() ?: "0"
 
@@ -552,10 +557,11 @@ class InheritanceCalculator(val gedcom: Gedcom) {
                 HeirRole.MOTHER -> {
                     val spouse = heirs.find { (it.role == HeirRole.HUSBAND || it.role == HeirRole.WIFE) && !it.isMahjub }
                     val fatherHeir = heirs.find { it.role == HeirRole.FATHER && !it.isMahjub }
-                    if (spouse != null && fatherHeir != null && !hasChildren && sibCount < 2) {
+                    val isOmariyatayn = spouse != null && fatherHeir != null && !hasChildren && sibCount < 2
+                    if (isOmariyatayn && Global.settings.inheritanceOmariyatayn != "ibn_abbas") {
                         val spouseShare = if (spouse.role == HeirRole.HUSBAND) Fraction(1, 2) else Fraction(1, 4)
                         val remaining = spouseShare.denominator - spouseShare.numerator
-                        h.share = Fraction(remaining, spouseShare.denominator * 3)
+                        h.share = Fraction(remaining, spouseShare.denominator * 3).simplify()
                         h.explanation = "umariyyah_case"
                     } else {
                         h.share = if (hasChildren || sibCount >= 2) Fraction(1, 6) else Fraction(1, 3)
