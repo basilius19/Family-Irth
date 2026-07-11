@@ -1,12 +1,11 @@
 package app.familyirth.engine
 
 import app.familygem.U
-import org.folg.gedcom.model.*
 import org.folg.gedcom.model.Family
 import org.folg.gedcom.model.Gedcom
 import org.folg.gedcom.model.Person
 
-class InheritanceCalculator(val gedcom: Gedcom, val madhhab: String = "joumhour") {
+class InheritanceCalculator(val gedcom: Gedcom) {
 
     enum class HeirRole {
         HUSBAND, WIFE, FATHER, MOTHER, SON, DAUGHTER, SON_DESCENDANT,
@@ -23,19 +22,17 @@ class InheritanceCalculator(val gedcom: Gedcom, val madhhab: String = "joumhour"
         var share: Fraction = Fraction(0, 1),
         var isAsabah: Boolean = false,
         var isMahjub: Boolean = false,
-        var blocker: Heir? = null,
         var groupId: Int = -1,
         var explanation: String = "",
         var isFull: Boolean = true,
         var isPaternal: Boolean = true,
-        var isMaternal: Boolean = false
     )
 
     class Fraction(val numerator: Long, val denominator: Long) {
         fun add(other: Fraction): Fraction {
             val common = lcm(denominator, other.denominator)
             if (common == 0L) return this
-            val res = Fraction(numerator * (common / denominator) + other.numerator * (common / other.denominator), common)
+            val res = Fraction((numerator * (common / denominator)) + (other.numerator * (common / other.denominator)), common)
             return res.simplify()
         }
 
@@ -56,13 +53,12 @@ class InheritanceCalculator(val gedcom: Gedcom, val madhhab: String = "joumhour"
         }
     }
 
-    enum class StepType { ASL, AWL, RADD, ASABAH, TASHIH }
+    enum class StepType { ASL, RADD, TASHIH }
 
     class CalculationStep(
         val type: StepType,
         val base: Long,
         val heirParts: Map<Person, Long>,
-        val multiplier: Long = 1,
         val originalBase: Long = 0
     )
 
@@ -120,7 +116,7 @@ class InheritanceCalculator(val gedcom: Gedcom, val madhhab: String = "joumhour"
             }
         }
 
-        var masalahBase = originalAsl
+        var masalahBase: Long
         val baseGroupParts = mutableMapOf<Int, Long>()
         val baseIndividualParts = mutableMapOf<Person, Long>() // For Column 3 display
         val hasAsabah = livingHeirs.any { it.isAsabah }
@@ -140,7 +136,7 @@ class InheritanceCalculator(val gedcom: Gedcom, val madhhab: String = "joumhour"
             // Normal or Residue
             masalahBase = originalAsl
             val residue = originalAsl - totalFixedPartsOnOriginalAsl
-            if (residue > 0 && hasAsabah) {
+            if (residue > 0) {
                 val priorityHeirs = findPriorityAsabahHeirs(heirs)
                 if (priorityHeirs.isNotEmpty()) {
                     val first = priorityHeirs.first()
@@ -215,7 +211,7 @@ class InheritanceCalculator(val gedcom: Gedcom, val madhhab: String = "joumhour"
         val steps = mutableListOf<CalculationStep>()
         steps.add(CalculationStep(StepType.ASL, masalahBase, baseIndividualParts))
         if (globalMultiplier > 1) {
-            steps.add(CalculationStep(StepType.TASHIH, finalBase, individualFinalParts, multiplier = globalMultiplier, originalBase = masalahBase))
+            steps.add(CalculationStep(StepType.TASHIH, finalBase, individualFinalParts, originalBase = masalahBase))
         }
 
         val finalShares = heirs.map { h ->
@@ -252,9 +248,9 @@ class InheritanceCalculator(val gedcom: Gedcom, val madhhab: String = "joumhour"
         val traversed = mutableSetOf<String>()
         traversed.add(deceased.id)
 
-        fun addHeir(p: Person, role: HeirRole, distance: Int, isFull: Boolean = true, isPaternal: Boolean = true, isMaternal: Boolean = false): Heir? {
+        fun addHeir(p: Person, role: HeirRole, distance: Int, isFull: Boolean = true, isPaternal: Boolean = true): Heir? {
             if (p.id !in livingHeirIds && !U.isDead(p)) {
-                val h = Heir(p, role, getPersonSex(p), distance, isFull = isFull, isPaternal = isPaternal, isMaternal = isMaternal)
+                val h = Heir(p, role, getPersonSex(p), distance, isFull = isFull, isPaternal = isPaternal)
                 heirs.add(h)
                 livingHeirIds.add(p.id)
                 return h
@@ -277,7 +273,7 @@ class InheritanceCalculator(val gedcom: Gedcom, val madhhab: String = "joumhour"
                         traversed.add(child.id)
                         val isMale = getPersonSex(child) == "M"
                         val role = if (distance == 1) (if (isMale) HeirRole.SON else HeirRole.DAUGHTER) else HeirRole.SON_DESCENDANT
-                        val h = addHeir(child, role, distance)
+                        addHeir(child, role, distance)
                         if (isMale && U.isDead(child)) {
                             collectDescendants(child, distance + 1)
                         }
@@ -291,11 +287,11 @@ class InheritanceCalculator(val gedcom: Gedcom, val madhhab: String = "joumhour"
 
         // 3. Ascendants (wa in 'ala)
         val parentFamilies = getParentFamiliesRobust(deceased)
-        val fathers = parentFamilies.flatMap { getFamilyHusbands(it) }.distinct()
-        val mothers = parentFamilies.flatMap { getFamilyWives(it) }.distinct()
+        val fathers = parentFamilies.asSequence().flatMap { getFamilyHusbands(it) }.distinct().toList()
+        val mothers = parentFamilies.asSequence().flatMap { getFamilyWives(it) }.distinct().toList()
 
-        val livingFather = fathers.mapNotNull { addHeir(it, HeirRole.FATHER, 1) }.firstOrNull()
-        val livingMother = mothers.mapNotNull { addHeir(it, HeirRole.MOTHER, 1) }.firstOrNull()
+        val livingFather = fathers.firstNotNullOfOrNull { addHeir(it, HeirRole.FATHER, 1) }
+        val livingMother = mothers.firstNotNullOfOrNull { addHeir(it, HeirRole.MOTHER, 1) }
 
         fun collectPaternalAncestors(current: Person, distance: Int) {
             getParentFamiliesRobust(current).flatMap { getFamilyHusbands(it) }.forEach { f ->
@@ -317,7 +313,7 @@ class InheritanceCalculator(val gedcom: Gedcom, val madhhab: String = "joumhour"
                 getFamilyWives(fam).forEach { m ->
                     if (m.id !in traversed) {
                         traversed.add(m.id)
-                        val h = addHeir(m, HeirRole.GRANDMOTHER, distance, isPaternal = !maternal, isMaternal = maternal)
+                        val h = addHeir(m, HeirRole.GRANDMOTHER, distance, isPaternal = !maternal)
                         if (h == null && U.isDead(m)) {
                             collectGrandmothers(m, distance + 1, maternal)
                         }
@@ -635,7 +631,6 @@ class InheritanceCalculator(val gedcom: Gedcom, val madhhab: String = "joumhour"
                 }
                 HeirRole.FULL_BROTHER -> {
                     val uterineCount = heirs.count { (it.role == HeirRole.UTERINE_BROTHER || it.role == HeirRole.UTERINE_SISTER) && !it.isMahjub }
-                    val fullBrothers = heirs.filter { it.role == HeirRole.FULL_BROTHER && !it.isMahjub }
                     val motherHeir = heirs.find { it.role == HeirRole.MOTHER && !it.isMahjub }
                     val spouse = heirs.find { (it.role == HeirRole.HUSBAND || it.role == HeirRole.WIFE) && !it.isMahjub }
                     val fatherHeir = heirs.find { it.role == HeirRole.FATHER && !it.isMahjub }
@@ -725,27 +720,6 @@ class InheritanceCalculator(val gedcom: Gedcom, val madhhab: String = "joumhour"
         return emptyList()
     }
 
-    private fun distributeResidue(heirs: List<Heir>, totalFixed: Fraction) {
-        val residue = Fraction(totalFixed.denominator - totalFixed.numerator, totalFixed.denominator)
-        if (residue.numerator <= 0) return
-
-        val priorityHeirs = findPriorityAsabahHeirs(heirs)
-        if (priorityHeirs.isEmpty()) return
-
-        var totalHeads = 0L
-        priorityHeirs.forEach { h ->
-            totalHeads += if (h.gender == "M" && h.role != HeirRole.FATHER && h.role != HeirRole.PATERNAL_GRANDFATHER) 2 else 1
-        }
-
-        if (totalHeads > 0) {
-            priorityHeirs.forEach { h ->
-                val myHeads = if (h.gender == "M" && h.role != HeirRole.FATHER && h.role != HeirRole.PATERNAL_GRANDFATHER) 2 else 1
-                val myShare = Fraction(residue.numerator * myHeads, residue.denominator * totalHeads)
-                h.share = h.share.add(myShare)
-            }
-        }
-    }
-
     private fun handleRadd(heirs: List<Heir>): CalculationStep {
         val spouses = heirs.filter { !it.isMahjub && (it.role == HeirRole.HUSBAND || it.role == HeirRole.WIFE) }
         val others = heirs.filter { !it.isMahjub && it.share.numerator > 0 && it.role != HeirRole.HUSBAND && it.role != HeirRole.WIFE }
@@ -755,9 +729,13 @@ class InheritanceCalculator(val gedcom: Gedcom, val madhhab: String = "joumhour"
             val common = others.fold(1L) { acc, h -> Fraction.lcm(acc, h.share.denominator) }
             val newBase = others.sumOf { it.share.numerator * (common / it.share.denominator) }
             if (newBase == 0L) return CalculationStep(StepType.RADD, 1, emptyMap())
-            return CalculationStep(StepType.RADD, newBase, others.associate {
-                it.person to it.share.numerator * (common / it.share.denominator)
-            })
+            return CalculationStep(
+                StepType.RADD,
+                newBase,
+                others.associateBy({ it.person }, {
+                    it.share.numerator * (common / it.share.denominator)
+                })
+            )
         } else {
             val totalSpouseShare = spouses.fold(Fraction(0, 1)) { acc, s -> acc.add(s.share) }.simplify()
             val remaining = totalSpouseShare.denominator - totalSpouseShare.numerator

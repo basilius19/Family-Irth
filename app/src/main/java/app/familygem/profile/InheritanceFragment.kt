@@ -1,26 +1,23 @@
 package app.familygem.profile
 
-import android.graphics.Color
 import android.graphics.Typeface
 import android.text.Editable
 import android.text.InputType
-import android.text.SpannableString
-import android.text.Spanned
 import android.text.TextWatcher
-import android.text.style.StrikethroughSpan
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
 import android.widget.EditText
+import android.widget.HorizontalScrollView
+import android.widget.LinearLayout
 import android.widget.TableLayout
 import android.widget.TableRow
 import android.widget.TextView
+import androidx.core.graphics.toColorInt
 import app.familygem.Global
-import app.familygem.Memory
 import app.familygem.R
 import app.familygem.U
 import app.familyirth.engine.InheritanceCalculator
-import org.folg.gedcom.model.Person
 import java.util.Locale
 
 class InheritanceFragment : BaseFragment() {
@@ -30,10 +27,10 @@ class InheritanceFragment : BaseFragment() {
     override fun createContent() {
         if (!prepareContent()) return
         
-        val context = context ?: return
+        val context = requireContext()
         
         // Use HorizontalScrollView for the table to allow side scrolling
-        val hScrollView = android.widget.HorizontalScrollView(context)
+        val hScrollView = HorizontalScrollView(context)
         hScrollView.layoutParams = ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
         
         val table = TableLayout(context)
@@ -54,11 +51,10 @@ class InheritanceFragment : BaseFragment() {
         bottomSpace.layoutParams = ViewGroup.LayoutParams(1, U.dpToPx(100f))
         layout.addView(bottomSpace)
 
-        val person = Memory.getLeaderObject() as? Person ?: return
-        val calculator = InheritanceCalculator(Global.gc, Global.settings.inheritanceMadhhab)
+        val calculator = InheritanceCalculator(Global.gc)
         val result = try {
             calculator.calculate(person)
-        } catch (e: Exception) {
+        } catch (_: Exception) {
             null
         } ?: return
 
@@ -66,7 +62,7 @@ class InheritanceFragment : BaseFragment() {
 
         // Header Row
         val headerRow = TableRow(context)
-        headerRow.setBackgroundColor(Color.parseColor("#E0E0E0"))
+        headerRow.setBackgroundColor("#E0E0E0".toColorInt())
         
         addTextToRow(headerRow, getString(R.string.heir), true)
         
@@ -86,8 +82,8 @@ class InheritanceFragment : BaseFragment() {
         addTextToRow(headerRow, "Final\n(%)", true)
         
         // Estate Amount Input Header
-        val amountHeaderContainer = android.widget.LinearLayout(context)
-        amountHeaderContainer.orientation = android.widget.LinearLayout.HORIZONTAL
+        val amountHeaderContainer = LinearLayout(context)
+        amountHeaderContainer.orientation = LinearLayout.HORIZONTAL
         amountHeaderContainer.gravity = Gravity.CENTER
         amountHeaderContainer.setBackgroundResource(R.drawable.table_cell_border)
         amountHeaderContainer.setPadding(20, 60, 20, 60)
@@ -133,7 +129,7 @@ class InheritanceFragment : BaseFragment() {
             // Group visual colors
             if (heirShare.groupId != -1) {
                 val groupColors = arrayOf("#F9F9F9", "#F2F2F2", "#EBEBEB")
-                row.setBackgroundColor(Color.parseColor(groupColors[heirShare.groupId % groupColors.size]))
+                row.setBackgroundColor(groupColors[heirShare.groupId % groupColors.size].toColorInt())
             }
             
             // Name & Role - Merged
@@ -202,10 +198,9 @@ class InheritanceFragment : BaseFragment() {
             amountTv.tag = heirShare
 
             // Explanation - Merged back for group as it's the same rule
-            val explanationKey = if (heirShare.explanation.isNotEmpty()) heirShare.explanation else ""
+            val explanationKey = heirShare.explanation
             val explanationText = if (explanationKey.isNotEmpty()) {
-                val resId = resources.getIdentifier(explanationKey, "string", context.packageName)
-                if (resId != 0) getString(resId) else explanationKey
+                getExplanationText(explanationKey)
             } else ""
             
             if (heirShare.groupId == -1) {
@@ -216,6 +211,34 @@ class InheritanceFragment : BaseFragment() {
 
             table.addView(row)
         }
+    }
+
+    private fun getExplanationText(key: String): String {
+        val resId = when (key) {
+            "mahjub_by_son" -> R.string.mahjub_by_son
+            "mahjub_by_father" -> R.string.mahjub_by_father
+            "mahjub_by_male_descendant" -> R.string.mahjub_by_male_descendant
+            "mahjub_by_full_brother" -> R.string.mahjub_by_full_brother
+            "mahjub_by_stronger_heir" -> R.string.mahjub_by_stronger_heir
+            "mahjub_by_descendants" -> R.string.mahjub_by_descendants
+            "mahjub_by_ascendants_descendants" -> R.string.mahjub_by_ascendants_descendants
+            "mahjub_by_exclusion_rules" -> R.string.mahjub_by_exclusion_rules
+            "husband_with_children" -> R.string.husband_with_children
+            "husband_no_children" -> R.string.husband_no_children
+            "wife_with_children" -> R.string.wife_with_children
+            "wife_no_children" -> R.string.wife_no_children
+            "father_with_son" -> R.string.father_with_son
+            "father_with_daughter" -> R.string.father_with_daughter
+            "father_asabah" -> R.string.father_asabah
+            "mother_1_6" -> R.string.mother_1_6
+            "mother_1_3" -> R.string.mother_1_3
+            "son_asabah" -> R.string.son_asabah
+            "daughter_with_son" -> R.string.daughter_with_son
+            "daughters_2_3" -> R.string.daughters_2_3
+            "daughter_1_2" -> R.string.daughter_1_2
+            else -> 0
+        }
+        return if (resId != 0) getString(resId) else key
     }
 
     private fun updateAmounts(table: TableLayout) {
@@ -243,7 +266,7 @@ class InheritanceFragment : BaseFragment() {
         if (isHeader) {
             tv.setTypeface(null, Typeface.BOLD)
             tv.setPadding(20, 60, 20, 60)
-            tv.minHeight = U.dpToPx(64f).toInt()
+            tv.minHeight = U.dpToPx(64f)
         } else {
             tv.setPadding(20, 20, 20, 20)
         }

@@ -1,6 +1,5 @@
 package app.familyirth.util
 
-import android.content.Context
 import android.util.Log
 import app.familygem.Global
 import app.familygem.util.TreeUtil
@@ -11,7 +10,7 @@ import kotlinx.coroutines.withContext
 object InheritanceVerifier {
     private const val TAG = "InheritanceVerifier"
 
-    suspend fun verifyAll(context: Context) {
+    suspend fun verifyAll() {
         val trees = Global.settings.trees.filter { it.path?.startsWith("test-cases/") == true }
         Log.d(TAG, "Starting verification for ${trees.size} test cases...")
         

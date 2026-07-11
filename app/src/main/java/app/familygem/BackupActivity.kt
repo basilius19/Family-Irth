@@ -1,6 +1,5 @@
 package app.familygem
 
-import android.app.Activity
 import android.content.Intent
 import android.net.Uri
 import android.os.Build
@@ -82,7 +81,7 @@ class BackupActivity : AppCompatActivity() {
             // Backup folder
             viewModel.displayFolder()
             val backupFolderLauncher = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
-                if (result.resultCode == Activity.RESULT_OK) {
+                if (result.resultCode == RESULT_OK) {
                     val uri = result.data?.data
                     if (uri != null) {
                         contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_WRITE_URI_PERMISSION)
@@ -161,7 +160,7 @@ class BackupActivity : AppCompatActivity() {
                                 val treeView = inflater.inflate(R.layout.backup_tree_item, backupSaveBox, false)
                                 backupSaveBox.addView(treeView)
                                 val idView = treeView.findViewById<TextView>(R.id.backupTree_id)
-                                if (Global.settings.expert) idView.text = "${item.tree.id}"
+                                if (Global.settings.expert) idView.text = item.tree.id.toString()
                                 else idView.visibility = View.GONE
                                 treeView.findViewById<TextView>(R.id.backupTree_title).text = item.tree.title
                                 val detailView = treeView.findViewById<TextView>(R.id.backupTree_detail)
@@ -256,7 +255,7 @@ class BackupActivity : AppCompatActivity() {
             textView.setPadding(U.dpToPx(16F))
             textView.gravity = Gravity.CENTER
             layout.addView(textView)
-            viewModel.working(false)
+            viewModel.working(isWorking = false)
         }
 
         private fun displayBackupItems(items: List<BackupItem>) {
@@ -271,7 +270,7 @@ class BackupActivity : AppCompatActivity() {
                 val labelView = backupView.findViewById<TextView>(R.id.backup_label)
                 labelView.text = item.label
                 backupView.findViewById<TextView>(R.id.backup_date).text = DateUtils.getRelativeTimeSpanString(
-                    file.lastModified(), Date().time, DateUtils.SECOND_IN_MILLIS
+                    file.lastModified(), Date().time, DateUtils.SECOND_IN_MILLIS,
                 ).toString()
                 backupView.findViewById<TextView>(R.id.backup_size).text = Formatter.formatFileSize(context, file.length())
                 // Detail view
@@ -293,10 +292,10 @@ class BackupActivity : AppCompatActivity() {
                             button.isEnabled = false
                             viewModel.working(true)
                             val progressView = activity?.findViewById<ProgressView>(R.id.backup_progress)
-                            TreeUtil.launchUnzipTree(lifecycleScope, requireContext(), null, file.uri, progressView!!, {
-                                button.isEnabled = true
-                                viewModel.listActualTrees()
-                            }, { viewModel.working(false) })
+            TreeUtil.launchUnzipTree(lifecycleScope, requireContext(), null, file.uri, progressView!!, {
+                button.isEnabled = true
+                viewModel.listActualTrees()
+            }) { viewModel.working(false) }
                         }
                     }
                     else -> { // Invalid backup

@@ -86,7 +86,7 @@ class TreesActivity : AppCompatActivity() {
                 updateList()
             }
             // Trigger automatic verification
-            app.familyirth.util.InheritanceVerifier.verifyAll(this@TreesActivity)
+            app.familyirth.util.InheritanceVerifier.verifyAll()
         }
 
         // At very first startup
@@ -259,7 +259,7 @@ class TreesActivity : AppCompatActivity() {
         }
         bar.menu.add(0, 99, 0, "Verify Algorithm").setOnMenuItemClickListener {
             lifecycleScope.launch {
-                app.familyirth.util.InheritanceVerifier.verifyAll(this@TreesActivity)
+                app.familyirth.util.InheritanceVerifier.verifyAll()
                 Toast.makeText(this@TreesActivity, "Verification finished. Check Logcat.", Toast.LENGTH_LONG).show()
             }
             true

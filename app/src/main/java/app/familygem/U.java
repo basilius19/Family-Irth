@@ -73,6 +73,7 @@ import java.util.Collections;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 
 import app.familygem.constant.Choice;
@@ -794,12 +795,11 @@ public class U {
      */
     public static boolean submitterHasShared(Submitter submitter) {
         List<Settings.Share> shares = Global.settings.getCurrentTree().shares;
-        boolean shared = false;
         if (shares != null)
             for (Settings.Share share : shares)
-                if (submitter.getId().equals(share.submitter))
-                    shared = true;
-        return shared;
+                if (Objects.equals(submitter.getId(), share.submitter))
+                    return true;
+        return false;
     }
 
     /**
@@ -817,9 +817,7 @@ public class U {
             List<Family> families = person.getParentFamilies(Global.gc);
             if (families.size() > 1) {
                 new AlertDialog.Builder(context).setTitle(R.string.which_family)
-                        .setItems(FamilyUtil.INSTANCE.listFamilies(families), (dialog, which) -> {
-                            finishParentSelection(context, person, whatToOpen, which);
-                        }).show();
+                        .setItems(FamilyUtil.INSTANCE.listFamilies(families), (dialog, which) -> finishParentSelection(context, person, whatToOpen, which)).show();
             } else finishParentSelection(context, person, whatToOpen, 0);
         }
     }
@@ -1174,7 +1172,7 @@ public class U {
                 }
                 return false;
             });
-        } catch (Exception e) {
+        } catch (Exception ignored) {
         }
     }
 

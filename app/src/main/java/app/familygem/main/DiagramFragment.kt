@@ -32,6 +32,7 @@ import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
 import androidx.appcompat.widget.PopupMenu
 import androidx.constraintlayout.widget.ConstraintLayout
+import androidx.core.content.IntentCompat
 import androidx.core.content.res.ResourcesCompat
 import androidx.core.text.TextUtilsCompat
 import androidx.core.view.GravityCompat
@@ -162,7 +163,7 @@ class DiagramFragment : BaseFragment(R.layout.diagram_fragment) {
     }
 
     override fun onResume() {
-        mayShow = mayShow || graph.fulcrum == null || graph.fulcrum.id != Global.indi || graph.whichFamily != Global.familyNum
+        mayShow = mayShow || (graph.fulcrum == null) || (graph.fulcrum.id != Global.indi) || (graph.whichFamily != Global.familyNum)
         super.onResume() 
         box.postDelayed({
             if (binding.diagramWheel.root.isVisible && diagramJob != null && diagramJob!!.isCancelled) {
@@ -190,7 +191,7 @@ class DiagramFragment : BaseFragment(R.layout.diagram_fragment) {
         }
         if (fulcrum == null) {
             box.removeAllViews()
-            val button = LayoutInflater.from(context()).inflate(R.layout.diagram_button, null)
+            val button = LayoutInflater.from(context()).inflate(R.layout.diagram_button, box, false)
             button.findViewById<View>(R.id.diagram_new).setOnClickListener {
                 startActivity(Intent(context(), PersonEditorActivity::class.java))
             }
@@ -298,7 +299,7 @@ class DiagramFragment : BaseFragment(R.layout.diagram_fragment) {
             }
             withContext(Dispatchers.Main) {
                 box.removeAllViews()
-                lines = Lines(context(), currentGraph.lines, false)
+                lines = Lines(context(), currentGraph.lines, dashed = false)
                 box.addView(lines, 0)
                 backLines = Lines(context(), currentGraph.backLines, true)
                 box.addView(backLines, 0)
@@ -624,7 +625,7 @@ class DiagramFragment : BaseFragment(R.layout.diagram_fragment) {
             paint.style = Paint.Style.STROKE
             paint.strokeWidth = toPxFloat(2F)
             paint.strokeCap = Paint.Cap.SQUARE
-            for (i in 0..2) paths.add(Path())
+            repeat(3) { paths.add(Path()) }
         }
 
         fun refresh() {
@@ -796,14 +797,17 @@ class DiagramFragment : BaseFragment(R.layout.diagram_fragment) {
         if (result.resultCode == AppCompatActivity.RESULT_OK) {
             val data = result.data
             if (data != null) {
-                val modified = PersonEditorActivity.addRelative(
-                    data.getStringExtra(Extra.PERSON_ID), 
-                    data.getStringExtra(Extra.RELATIVE_ID),
-                    data.getStringExtra(Extra.FAMILY_ID),
-                    data.getSerializableExtra(Extra.RELATION) as Relation,
-                    data.getStringExtra(Extra.DESTINATION)
-                )
-                TreeUtil.save(true, *modified)
+                val relation = IntentCompat.getSerializableExtra(data, Extra.RELATION, Relation::class.java)
+                if (relation != null) {
+                    val modified = PersonEditorActivity.addRelative(
+                        data.getStringExtra(Extra.PERSON_ID), 
+                        data.getStringExtra(Extra.RELATIVE_ID),
+                        data.getStringExtra(Extra.FAMILY_ID),
+                        relation,
+                        data.getStringExtra(Extra.DESTINATION)
+                    )
+                    TreeUtil.save(true, *modified)
+                }
             }
         }
     }
