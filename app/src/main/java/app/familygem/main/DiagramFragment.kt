@@ -468,9 +468,9 @@ class DiagramFragment : BaseFragment(R.layout.diagram_fragment) {
                 val iconLife = findViewById<ImageView>(R.id.icon_life)
                 val iconReligion = findViewById<ImageView>(R.id.icon_religion)
                 val iconLiberty = findViewById<ImageView>(R.id.icon_liberty)
-                val iconPregnancy = findViewById<ImageView>(R.id.icon_pregnancy)
                 val iconMissing = findViewById<ImageView>(R.id.icon_missing)
                 val iconHermaphrodite = findViewById<ImageView>(R.id.icon_hermaphrodite)
+                val iconPregnancy = findViewById<ImageView>(R.id.icon_pregnancy)
 
                 fun updateIcons() {
                     // Life
@@ -488,18 +488,19 @@ class DiagramFragment : BaseFragment(R.layout.diagram_fragment) {
                     // Liberty
                     val freedomFact = person.eventsFacts.find { it.tag == "_FREE" }?.value
                     iconLiberty.setImageResource(if ("slave".equals(freedomFact, true)) R.drawable.ic_freedom_slave else R.drawable.ic_freedom_free)
-                    // Pregnancy
-                    val isPreg = person.eventsFacts.any { it.tag == "_PREG" && it.value == "Y" }
-                    iconPregnancy.visibility = if (isPreg || Global.settings.diagram.interactiveIconBar) VISIBLE else GONE
-                    iconPregnancy.alpha = if (isPreg) 1f else 0.3f
                     // Missing
                     val isDisa = person.eventsFacts.any { it.tag == "_DISA" && it.value == "Y" }
-                    iconMissing.visibility = if (isDisa || Global.settings.diagram.interactiveIconBar) VISIBLE else GONE
+                    iconMissing.visibility = VISIBLE
                     iconMissing.alpha = if (isDisa) 1f else 0.3f
                     // Hermaphrodite
                     val isHerm = person.eventsFacts.any { it.tag == "_HERM" && it.value == "Y" }
-                    iconHermaphrodite.visibility = if (isHerm || Global.settings.diagram.interactiveIconBar) VISIBLE else GONE
+                    iconHermaphrodite.visibility = VISIBLE
                     iconHermaphrodite.alpha = if (isHerm) 1f else 0.3f
+                    // Pregnancy
+                    val isPreg = person.eventsFacts.any { it.tag == "_PREG" && it.value == "Y" }
+                    val canBePreg = person.sex.isFemale()
+                    iconPregnancy.visibility = if (canBePreg && (isPreg || Global.settings.diagram.interactiveIconBar || Global.settings.diagram.displayIconBar)) VISIBLE else GONE
+                    iconPregnancy.alpha = if (isPreg) 1f else 0.3f
                 }
                 updateIcons()
 
@@ -530,12 +531,6 @@ class DiagramFragment : BaseFragment(R.layout.diagram_fragment) {
                         TreeUtil.save(true, person)
                         updateIcons()
                     }
-                    iconPregnancy.setOnClickListener {
-                        val isPreg = person.eventsFacts.any { it.tag == "_PREG" && it.value == "Y" }
-                        PersonUtil.saveFact(person, "_PREG", if (isPreg) null else "Y")
-                        TreeUtil.save(true, person)
-                        updateIcons()
-                    }
                     iconMissing.setOnClickListener {
                         val isDisa = person.eventsFacts.any { it.tag == "_DISA" && it.value == "Y" }
                         PersonUtil.saveFact(person, "_DISA", if (isDisa) null else "Y")
@@ -547,6 +542,14 @@ class DiagramFragment : BaseFragment(R.layout.diagram_fragment) {
                         PersonUtil.saveFact(person, "_HERM", if (isHerm) null else "Y")
                         TreeUtil.save(true, person)
                         updateIcons()
+                    }
+                    iconPregnancy.setOnClickListener {
+                        if (person.sex.isFemale()) {
+                            val isPreg = person.eventsFacts.any { it.tag == "_PREG" && it.value == "Y" }
+                            PersonUtil.saveFact(person, "_PREG", if (isPreg) null else "Y")
+                            TreeUtil.save(true, person)
+                            updateIcons()
+                        }
                     }
                 }
             }

@@ -1,28 +1,14 @@
 package app.familyirth.ui
 
 import android.content.Context
+import android.content.Intent
 import androidx.appcompat.app.AlertDialog
 import app.familygem.Global
 import app.familygem.R
 
 object InheritanceUtil {
     fun showSettingsDialog(context: Context, onSettingChanged: () -> Unit) {
-        val options = arrayOf(
-            context.getString(R.string.display_mode) + ": " + 
-                context.getString(if (Global.settings.inheritanceSimplified) R.string.mode_simplified else R.string.mode_full),
-            context.getString(R.string.madhhab) + ": " + getMadhhabName(context, Global.settings.inheritanceMadhhab)
-        )
-
-        AlertDialog.Builder(context)
-            .setTitle(R.string.inheritance_settings)
-            .setItems(options) { _, which ->
-                when (which) {
-                    0 -> showModeDialog(context, onSettingChanged)
-                    1 -> showMadhhabDialog(context, onSettingChanged)
-                }
-            }
-            .setPositiveButton(R.string.done, null)
-            .show()
+        context.startActivity(Intent(context, InheritanceSettingsActivity::class.java))
     }
 
     private fun showModeDialog(context: Context, onSettingChanged: () -> Unit) {

@@ -125,6 +125,8 @@ public class PersonEditorActivity extends BaseActivity {
         radioGroup.setOnCheckedChangeListener((group, checked) -> {
             group.post(() -> {
                 lastChecked = checked;
+                pregnantSwitch.setEnabled(checked == R.id.editor_sex2);
+                if (checked != R.id.editor_sex2) pregnantSwitch.setChecked(false);
             });
         });
 
@@ -276,6 +278,7 @@ public class PersonEditorActivity extends BaseActivity {
         }
         birthDateEditor.initialize(birthDate, findViewById(R.id.editor_birthAlert));
         deathDateEditor.initialize(deathDate, findViewById(R.id.editor_deathAlert));
+        pregnantSwitch.setEnabled(sexFemale.isChecked());
     }
 
     private void disableDeath() {
@@ -431,7 +434,7 @@ public class PersonEditorActivity extends BaseActivity {
         PersonUtil.saveFact(person, "_FREE", freedom);
 
         // Boolean switches
-        PersonUtil.saveFact(person, "_PREG", pregnantSwitch.isChecked() ? "Y" : null);
+        PersonUtil.saveFact(person, "_PREG", (sexFemale.isChecked() && pregnantSwitch.isChecked()) ? "Y" : null);
         PersonUtil.saveFact(person, "_DISA", disappearedSwitch.isChecked() ? "Y" : null);
         PersonUtil.saveFact(person, "_HERM", hermaphroditeSwitch.isChecked() ? "Y" : null);
 

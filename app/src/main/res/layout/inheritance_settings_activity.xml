@@ -1,0 +1,66 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:clipToPadding="false"
+    android:orientation="vertical"
+    android:padding="20dp">
+
+    <TextView
+        style="@style/AppTheme.Suggestion"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:text="@string/inheritance_settings" />
+
+    <androidx.appcompat.widget.SwitchCompat
+        android:id="@+id/inheritanceSettings_simplified"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="20dp"
+        android:text="@string/mode_simplified" />
+
+    <TextView
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="30dp"
+        android:text="@string/madhhab" />
+
+    <RadioGroup
+        android:id="@+id/inheritanceSettings_madhhabGroup"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="10dp">
+
+        <RadioButton
+            android:id="@+id/madhhab_joumhour"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="@string/madhhab_joumhour" />
+
+        <RadioButton
+            android:id="@+id/madhhab_hanafi"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="@string/madhhab_hanafi" />
+
+        <RadioButton
+            android:id="@+id/madhhab_maliki"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="@string/madhhab_maliki" />
+
+        <RadioButton
+            android:id="@+id/madhhab_chafi3i"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="@string/madhhab_shafi" />
+
+        <RadioButton
+            android:id="@+id/madhhab_hanbali"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="@string/madhhab_hanbali" />
+    </RadioGroup>
+
+</LinearLayout>

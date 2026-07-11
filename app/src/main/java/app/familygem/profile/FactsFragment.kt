@@ -10,6 +10,7 @@ import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
 import androidx.appcompat.app.AlertDialog
+import androidx.core.content.ContextCompat
 import androidx.core.view.isVisible
 import app.familygem.Global
 import app.familygem.Memory
@@ -23,6 +24,7 @@ import app.familygem.util.FamilyUtil.updateSpouseRoles
 import app.familygem.util.NoteUtil
 import app.familygem.util.TreeUtil
 import app.familygem.util.Util
+import app.familygem.util.sex
 import app.familygem.util.writeContent
 import app.familygem.util.writeTitle
 import org.folg.gedcom.model.EventFact
@@ -121,28 +123,31 @@ class FactsFragment : BaseFragment() {
                     iconView.isVisible = true
                 }
                 "_PREG" -> {
-                    textView.text = if ("Y" == obj.value) getString(R.string.yes) else getString(R.string.no)
+                    val isPreg = "Y" == obj.value
+                    textView.text = if (isPreg) getString(R.string.yes) else getString(R.string.no)
                     textView.isVisible = true
-                    if ("Y" == obj.value) {
-                        iconView.setImageResource(R.drawable.ic_pregnant)
-                        iconView.isVisible = true
-                    }
+                    iconView.setImageResource(R.drawable.ic_pregnant)
+                    iconView.isVisible = true
+                    iconView.alpha = if (isPreg) 1f else 0.3f
+                    if (!isPreg) textView.setTextColor(ContextCompat.getColor(requireContext(), R.color.text_veiled))
                 }
                 "_DISA" -> {
-                    textView.text = if ("Y" == obj.value) getString(R.string.yes) else getString(R.string.no)
+                    val isDisa = "Y" == obj.value
+                    textView.text = if (isDisa) getString(R.string.yes) else getString(R.string.no)
                     textView.isVisible = true
-                    if ("Y" == obj.value) {
-                        iconView.setImageResource(R.drawable.ic_disappeared)
-                        iconView.isVisible = true
-                    }
+                    iconView.setImageResource(R.drawable.ic_disappeared)
+                    iconView.isVisible = true
+                    iconView.alpha = if (isDisa) 1f else 0.3f
+                    if (!isDisa) textView.setTextColor(ContextCompat.getColor(requireContext(), R.color.text_veiled))
                 }
                 "_HERM" -> {
-                    textView.text = if ("Y" == obj.value) getString(R.string.yes) else getString(R.string.no)
+                    val isHerm = "Y" == obj.value
+                    textView.text = if (isHerm) getString(R.string.yes) else getString(R.string.no)
                     textView.isVisible = true
-                    if ("Y" == obj.value) {
-                        iconView.setImageResource(R.drawable.ic_hermaphrodite)
-                        iconView.isVisible = true
-                    }
+                    iconView.setImageResource(R.drawable.ic_hermaphrodite)
+                    iconView.isVisible = true
+                    iconView.alpha = if (isHerm) 1f else 0.3f
+                    if (!isHerm) textView.setTextColor(ContextCompat.getColor(requireContext(), R.color.text_veiled))
                 }
             }
         }
@@ -197,22 +202,22 @@ class FactsFragment : BaseFragment() {
                         }
                     }
                     "_FREE" -> {
-                        val freedoms = arrayOf(getString(R.string.free), getString(R.string.slave))
-                        val values = arrayOf("Free", "Slave")
-                        val value = obj.value ?: "Free"
-                        val selected = values.indexOfFirst { it.equals(value, ignoreCase = true) }.let { if (it == -1) 0 else it }
                         eventView.setOnClickListener {
-                            AlertDialog.Builder(requireContext())
-                                .setSingleChoiceItems(freedoms, selected) { dialog, which ->
-                                    updateFact(obj, values[which])
-                                    dialog.dismiss()
-                                }.show()
+                            val value = obj.value ?: "Free"
+                            val next = if (value.equals("slave", ignoreCase = true)) "Free" else "Slave"
+                            updateFact(obj, next)
                         }
                     }
-                    "_PREG", "_DISA", "_HERM" -> {
-                        val isYes = "Y" == obj.value
+                    "_PREG" -> {
                         eventView.setOnClickListener {
-                            updateFact(obj, if (isYes) "N" else "Y")
+                            if (person.sex.isFemale()) {
+                                updateFact(obj, if ("Y" == obj.value) "N" else "Y")
+                            }
+                        }
+                    }
+                    "_DISA", "_HERM" -> {
+                        eventView.setOnClickListener {
+                            updateFact(obj, if ("Y" == obj.value) "N" else "Y")
                         }
                     }
                 }

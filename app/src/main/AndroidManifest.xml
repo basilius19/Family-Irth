@@ -127,6 +127,7 @@
         <activity android:name=".share.ConfirmationActivity" />
         <activity android:name=".merge.MergeActivity" />
         <activity android:name=".DiagramSettingsActivity" />
+        <activity android:name="app.familyirth.ui.InheritanceSettingsActivity" />
         <activity android:name=".profile.ProfileActivity" />
         <activity android:name=".PersonEditorActivity" />
         <activity android:name=".detail.FamilyActivity" />
