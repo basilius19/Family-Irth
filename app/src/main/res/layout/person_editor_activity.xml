@@ -198,13 +198,117 @@
         </com.google.android.material.textfield.TextInputLayout>
     </androidx.constraintlayout.widget.ConstraintLayout>
 
+    <TextView
+        android:id="@+id/editor_religionLabel"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="16dp"
+        android:text="@string/religion"
+        app:layout_constraintStart_toStartOf="parent"
+        app:layout_constraintTop_toBottomOf="@+id/editor_death" />
+
+    <RadioGroup
+        android:id="@+id/editor_religionGroup"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:orientation="horizontal"
+        app:layout_constraintEnd_toEndOf="parent"
+        app:layout_constraintStart_toStartOf="parent"
+        app:layout_constraintTop_toBottomOf="@+id/editor_religionLabel">
+
+        <RadioButton
+            android:id="@+id/editor_religion_islam"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="@string/islam" />
+
+        <RadioButton
+            android:id="@+id/editor_religion_christianity"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="@string/christianity" />
+
+        <RadioButton
+            android:id="@+id/editor_religion_judaism"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="@string/judaism" />
+
+        <RadioButton
+            android:id="@+id/editor_religion_other"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="@string/other" />
+    </RadioGroup>
+
+    <TextView
+        android:id="@+id/editor_freedomLabel"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="16dp"
+        android:text="@string/freedom"
+        app:layout_constraintStart_toStartOf="parent"
+        app:layout_constraintTop_toBottomOf="@+id/editor_religionGroup" />
+
+    <RadioGroup
+        android:id="@+id/editor_freedomGroup"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:orientation="horizontal"
+        app:layout_constraintEnd_toEndOf="parent"
+        app:layout_constraintStart_toStartOf="parent"
+        app:layout_constraintTop_toBottomOf="@+id/editor_freedomLabel">
+
+        <RadioButton
+            android:id="@+id/editor_freedom_free"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="@string/free" />
+
+        <RadioButton
+            android:id="@+id/editor_freedom_slave"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="@string/slave" />
+    </RadioGroup>
+
+    <LinearLayout
+        android:id="@+id/editor_switches"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="16dp"
+        android:gravity="center"
+        android:orientation="horizontal"
+        app:layout_constraintTop_toBottomOf="@+id/editor_freedomGroup">
+
+        <androidx.appcompat.widget.SwitchCompat
+            android:id="@+id/editor_pregnant"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginEnd="8dp"
+            android:text="@string/pregnant" />
+
+        <androidx.appcompat.widget.SwitchCompat
+            android:id="@+id/editor_disappeared"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginEnd="8dp"
+            android:text="@string/disappeared" />
+
+        <androidx.appcompat.widget.SwitchCompat
+            android:id="@+id/editor_hermaphrodite"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="@string/hermaphrodite" />
+    </LinearLayout>
+
     <LinearLayout
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
         android:layout_marginTop="24dp"
         app:layout_constraintEnd_toEndOf="parent"
         app:layout_constraintStart_toStartOf="parent"
-        app:layout_constraintTop_toBottomOf="@id/editor_death">
+        app:layout_constraintTop_toBottomOf="@id/editor_switches">
 
         <Button
             android:id="@+id/editor_cancel"

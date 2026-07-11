@@ -15,7 +15,12 @@ fun EventFact.writeTitle(): String {
         "EVEN" -> R.string.event
         "OCCU" -> R.string.occupation
         "RESI" -> R.string.residence
+        "RELI" -> R.string.religion
         "SEX" -> R.string.sex
+        "_FREE" -> R.string.freedom
+        "_PREG" -> R.string.pregnant
+        "_DISA" -> R.string.disappeared
+        "_HERM" -> R.string.hermaphrodite
         else -> 0
     }
     var txt = if (string != 0) Global.context.getString(string) else displayType

@@ -6,6 +6,7 @@ import android.view.ContextMenu
 import android.view.ContextMenu.ContextMenuInfo
 import android.view.MenuItem
 import android.view.View
+import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
 import androidx.appcompat.app.AlertDialog
@@ -39,12 +40,32 @@ class FactsFragment : BaseFragment() {
     override fun createContent() {
         if (prepareContent()) {
             person.names.forEach { placeEvent(layout, it.writeTitle(), U.firstAndLastName(it, " "), it) }
-            person.eventsFacts.forEach { placeEvent(layout, it.writeTitle(), it.writeContent(), it) }
+
+            val customTags = listOf("RELI", "_FREE", "_PREG", "_DISA", "_HERM")
+            val existingEvents = person.eventsFacts.toMutableList()
+
+            // Display custom tags at the top of the list for better visibility
+            customTags.forEach { tag ->
+                val fact = existingEvents.find { it.tag == tag } ?: EventFact().apply { this.tag = tag }
+                placeEvent(layout, fact.writeTitle(), fact.writeContent(), fact)
+                existingEvents.remove(fact)
+            }
+
+            existingEvents.forEach { placeEvent(layout, it.writeTitle(), it.writeContent(), it) }
             U.findExtensions(person).forEach { placeEvent(layout, it.name, it.text, it.gedcomTag) }
             NoteUtil.placeNotes(layout, person)
             U.placeSourceCitations(layout, person)
             placeChangeDate(layout, person.change)
         }
+    }
+
+    private fun updateFact(fact: EventFact, value: String) {
+        if (!person.eventsFacts.contains(fact)) {
+            person.addEventFact(fact)
+        }
+        fact.value = value
+        refresh()
+        TreeUtil.save(true, person)
     }
 
     /** Finds out if it is a name with name pieces or a suffix in the value. */
@@ -67,8 +88,65 @@ class FactsFragment : BaseFragment() {
         layout.addView(eventView)
         eventView.findViewById<TextView>(R.id.profileFact_title).text = title
         val textView = eventView.findViewById<TextView>(R.id.profileFact_text)
+        val iconView = eventView.findViewById<ImageView>(R.id.profileFact_icon)
+
         if (text.isEmpty()) textView.visibility = View.GONE
         else textView.text = text
+
+        if (obj is EventFact) {
+            when (obj.tag) {
+                "RELI" -> {
+                    val value = obj.value ?: "Islam"
+                    textView.text = when (value.lowercase()) {
+                        "islam" -> getString(R.string.islam)
+                        "christianity" -> getString(R.string.christianity)
+                        "judaism" -> getString(R.string.judaism)
+                        "other" -> getString(R.string.religion_other)
+                        else -> value
+                    }
+                    textView.isVisible = true
+                    iconView.setImageResource(when (value.lowercase()) {
+                        "islam" -> R.drawable.ic_religion_islam
+                        "christianity" -> R.drawable.ic_religion_christianity
+                        "judaism" -> R.drawable.ic_religion_judaism
+                        else -> R.drawable.ic_religion_other
+                    })
+                    iconView.isVisible = true
+                }
+                "_FREE" -> {
+                    val value = obj.value ?: "Free"
+                    textView.text = if (value.equals("slave", ignoreCase = true)) getString(R.string.slave) else getString(R.string.free)
+                    textView.isVisible = true
+                    iconView.setImageResource(if (value.equals("slave", ignoreCase = true)) R.drawable.ic_freedom_slave else R.drawable.ic_freedom_free)
+                    iconView.isVisible = true
+                }
+                "_PREG" -> {
+                    textView.text = if ("Y" == obj.value) getString(R.string.yes) else getString(R.string.no)
+                    textView.isVisible = true
+                    if ("Y" == obj.value) {
+                        iconView.setImageResource(R.drawable.ic_pregnant)
+                        iconView.isVisible = true
+                    }
+                }
+                "_DISA" -> {
+                    textView.text = if ("Y" == obj.value) getString(R.string.yes) else getString(R.string.no)
+                    textView.isVisible = true
+                    if ("Y" == obj.value) {
+                        iconView.setImageResource(R.drawable.ic_disappeared)
+                        iconView.isVisible = true
+                    }
+                }
+                "_HERM" -> {
+                    textView.text = if ("Y" == obj.value) getString(R.string.yes) else getString(R.string.no)
+                    textView.isVisible = true
+                    if ("Y" == obj.value) {
+                        iconView.setImageResource(R.drawable.ic_hermaphrodite)
+                        iconView.isVisible = true
+                    }
+                }
+            }
+        }
+
         if (Global.settings.expert && obj is SourceCitationContainer) {
             val sourceCitations = obj.sourceCitations
             val sourceView = eventView.findViewById<TextView>(R.id.profileFact_sources)
@@ -102,8 +180,43 @@ class FactsFragment : BaseFragment() {
                 }
             }
         } else if (obj is EventFact) {
-            // Sex fact
-            if (obj.tag != null && obj.tag == "SEX") {
+            val customTags = listOf("RELI", "_FREE", "_PREG", "_DISA", "_HERM")
+            if (customTags.contains(obj.tag)) {
+                when (obj.tag) {
+                    "RELI" -> {
+                        val religions = arrayOf(getString(R.string.islam), getString(R.string.christianity), getString(R.string.judaism), getString(R.string.religion_other))
+                        val values = arrayOf("Islam", "Christianity", "Judaism", "Other")
+                        val value = obj.value ?: "Islam"
+                        val selected = values.indexOfFirst { it.equals(value, ignoreCase = true) }.let { if (it == -1) 0 else it }
+                        eventView.setOnClickListener {
+                            AlertDialog.Builder(requireContext())
+                                .setSingleChoiceItems(religions, selected) { dialog, which ->
+                                    updateFact(obj, values[which])
+                                    dialog.dismiss()
+                                }.show()
+                        }
+                    }
+                    "_FREE" -> {
+                        val freedoms = arrayOf(getString(R.string.free), getString(R.string.slave))
+                        val values = arrayOf("Free", "Slave")
+                        val value = obj.value ?: "Free"
+                        val selected = values.indexOfFirst { it.equals(value, ignoreCase = true) }.let { if (it == -1) 0 else it }
+                        eventView.setOnClickListener {
+                            AlertDialog.Builder(requireContext())
+                                .setSingleChoiceItems(freedoms, selected) { dialog, which ->
+                                    updateFact(obj, values[which])
+                                    dialog.dismiss()
+                                }.show()
+                        }
+                    }
+                    "_PREG", "_DISA", "_HERM" -> {
+                        val isYes = "Y" == obj.value
+                        eventView.setOnClickListener {
+                            updateFact(obj, if (isYes) "N" else "Y")
+                        }
+                    }
+                }
+            } else if (obj.tag != null && obj.tag == "SEX") {
                 val sexes: MutableMap<String, String> = LinkedHashMap()
                 sexes["M"] = getString(R.string.male)
                 sexes["F"] = getString(R.string.female)

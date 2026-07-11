@@ -494,4 +494,15 @@
     <string name="daughter_with_son">Residuary with the son (2:1)</string>
     <string name="daughters_2_3">2/3 because there are multiple daughters and no son</string>
     <string name="daughter_1_2">1/2 because she is an only daughter and no son</string>
+    <string name="religion">Religion</string>
+    <string name="islam">Islam</string>
+    <string name="christianity">Christianity</string>
+    <string name="judaism">Judaism</string>
+    <string name="religion_other">Other</string>
+    <string name="freedom">Freedom</string>
+    <string name="free">Free</string>
+    <string name="slave">Slave</string>
+    <string name="pregnant">Pregnant</string>
+    <string name="disappeared">Disappeared</string>
+    <string name="hermaphrodite">Hermaphrodite</string>
 </resources>

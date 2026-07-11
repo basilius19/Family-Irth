@@ -48,6 +48,11 @@ public class PersonEditorActivity extends BaseActivity {
     private RadioButton sexFemale;
     private RadioButton sexUnknown;
     private int lastChecked;
+    private RadioGroup religionGroup;
+    private RadioButton religionIslam, religionChristianity, religionJudaism, religionOther;
+    private RadioGroup freedomGroup;
+    private RadioButton freedomFree, freedomSlave;
+    private SwitchCompat pregnantSwitch, disappearedSwitch, hermaphroditeSwitch;
     private EditText birthDate;
     private DateEditorLayout birthDateEditor;
     private EditText birthPlace;
@@ -86,6 +91,18 @@ public class PersonEditorActivity extends BaseActivity {
         deathDate = findViewById(R.id.editor_deathDate);
         deathDateEditor = findViewById(R.id.editor_deathDateEditor);
         deathPlace = findViewById(R.id.editor_deathPlace);
+
+        religionGroup = findViewById(R.id.editor_religionGroup);
+        religionIslam = findViewById(R.id.editor_religion_islam);
+        religionChristianity = findViewById(R.id.editor_religion_christianity);
+        religionJudaism = findViewById(R.id.editor_religion_judaism);
+        religionOther = findViewById(R.id.editor_religion_other);
+        freedomGroup = findViewById(R.id.editor_freedomGroup);
+        freedomFree = findViewById(R.id.editor_freedom_free);
+        freedomSlave = findViewById(R.id.editor_freedom_slave);
+        pregnantSwitch = findViewById(R.id.editor_pregnant);
+        disappearedSwitch = findViewById(R.id.editor_disappeared);
+        hermaphroditeSwitch = findViewById(R.id.editor_hermaphrodite);
 
         // Forbidden "/" character in name
         InputFilter[] filters = new InputFilter[]{(source, start, end, dest, dstart, dend) -> {
@@ -158,10 +175,19 @@ public class PersonEditorActivity extends BaseActivity {
                 }
             }
             surnameView.setText(surname);
+            // Defaults
+            religionIslam.setChecked(true);
+            freedomFree.setChecked(true);
         } else if (personId == null) { // New unrelated person
             person = new Person();
+            // Defaults
+            religionIslam.setChecked(true);
+            freedomFree.setChecked(true);
         } else { // Gets the data of an existing person to edit them
             person = gc.getPerson(personId);
+            // Defaults
+            religionIslam.setChecked(true);
+            freedomFree.setChecked(true);
             // Given name and surname
             if (!person.getNames().isEmpty()) {
                 String givenName = "";
@@ -228,6 +254,24 @@ public class PersonEditorActivity extends BaseActivity {
                     break;
                 }
             }
+            // Religion, Freedom, etc.
+            for (EventFact fact : person.getEventsFacts()) {
+                if ("RELI".equals(fact.getTag())) {
+                    if ("Islam".equalsIgnoreCase(fact.getValue())) religionIslam.setChecked(true);
+                    else if ("Christianity".equalsIgnoreCase(fact.getValue())) religionChristianity.setChecked(true);
+                    else if ("Judaism".equalsIgnoreCase(fact.getValue())) religionJudaism.setChecked(true);
+                    else religionOther.setChecked(true);
+                } else if ("_FREE".equals(fact.getTag())) {
+                    if ("Free".equalsIgnoreCase(fact.getValue())) freedomFree.setChecked(true);
+                    else if ("Slave".equalsIgnoreCase(fact.getValue())) freedomSlave.setChecked(true);
+                } else if ("_PREG".equals(fact.getTag())) {
+                    pregnantSwitch.setChecked("Y".equals(fact.getValue()));
+                } else if ("_DISA".equals(fact.getTag())) {
+                    disappearedSwitch.setChecked("Y".equals(fact.getValue()));
+                } else if ("_HERM".equals(fact.getTag())) {
+                    hermaphroditeSwitch.setChecked("Y".equals(fact.getValue()));
+                }
+            }
         }
         birthDateEditor.initialize(birthDate, findViewById(R.id.editor_birthAlert));
         deathDateEditor.initialize(deathDate, findViewById(R.id.editor_deathAlert));
@@ -250,6 +294,27 @@ public class PersonEditorActivity extends BaseActivity {
         birthPlace.setNextFocusForwardId(R.id.editor_deathDate);
         birthPlace.setOnEditorActionListener(null);
         findViewById(R.id.editor_death).setVisibility(View.VISIBLE);
+    }
+
+    private void saveFact(Person person, String tag, String value) {
+        boolean found = false;
+        for (EventFact fact : person.getEventsFacts()) {
+            if (fact.getTag().equals(tag)) {
+                if (value == null) {
+                    person.getEventsFacts().remove(fact);
+                } else {
+                    fact.setValue(value);
+                }
+                found = true;
+                break;
+            }
+        }
+        if (!found && value != null) {
+            EventFact fact = new EventFact();
+            fact.setTag(tag);
+            fact.setValue(value);
+            person.addEventFact(fact);
+        }
     }
 
     private void save() {
@@ -370,6 +435,25 @@ public class PersonEditorActivity extends BaseActivity {
             EventUtilKt.cleanUpFields(death);
             person.addEventFact(death);
         }
+
+        // Religion
+        String religion = null;
+        if (religionIslam.isChecked()) religion = "Islam";
+        else if (religionChristianity.isChecked()) religion = "Christianity";
+        else if (religionJudaism.isChecked()) religion = "Judaism";
+        else if (religionOther.isChecked()) religion = "Other";
+        saveFact(person, "RELI", religion);
+
+        // Freedom
+        String freedom = null;
+        if (freedomFree.isChecked()) freedom = "Free";
+        else if (freedomSlave.isChecked()) freedom = "Slave";
+        saveFact(person, "_FREE", freedom);
+
+        // Boolean switches
+        saveFact(person, "_PREG", pregnantSwitch.isChecked() ? "Y" : null);
+        saveFact(person, "_DISA", disappearedSwitch.isChecked() ? "Y" : null);
+        saveFact(person, "_HERM", hermaphroditeSwitch.isChecked() ? "Y" : null);
 
         // Finalization of new person
         Object[] modifications = {person, null}; // The null is used to receive a possible Family

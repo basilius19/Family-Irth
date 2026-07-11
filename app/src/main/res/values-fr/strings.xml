@@ -449,4 +449,15 @@
     <string name="daughter_with_son">Résiduaire avec le fils (2:1)</string>
     <string name="daughters_2_3">2/3 car il y a plusieurs filles et pas de fils</string>
     <string name="daughter_1_2">1/2 car elle est fille unique et pas de fils</string>
+    <string name="religion">Religion</string>
+    <string name="islam">Islam</string>
+    <string name="christianity">Christianisme</string>
+    <string name="judaism">Judaïsme</string>
+    <string name="religion_other">Autre</string>
+    <string name="freedom">Liberté</string>
+    <string name="free">Libre</string>
+    <string name="slave">Esclave</string>
+    <string name="pregnant">Enceinte</string>
+    <string name="disappeared">Disparue</string>
+    <string name="hermaphrodite">Hermaphrodite</string>
 </resources>
