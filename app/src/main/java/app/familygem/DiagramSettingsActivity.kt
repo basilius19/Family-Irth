@@ -29,6 +29,7 @@ class DiagramSettingsActivity : BaseActivity(R.string.diagram_settings) {
     private lateinit var duplicateLines: SwitchCompat
     private lateinit var displayIconBar: SwitchCompat
     private lateinit var interactiveIconBar: SwitchCompat
+    private lateinit var showInheritance: SwitchCompat
     private lateinit var indicator: LinearLayout
     private lateinit var animator: AnimatorSet
     private var leftToRight = true
@@ -161,6 +162,12 @@ class DiagramSettingsActivity : BaseActivity(R.string.diagram_settings) {
         interactiveIconBar.setOnCheckedChangeListener { _, _ ->
             maySave = true
         }
+        // Show inheritance
+        showInheritance = binding.diagramSettingsShowInheritance
+        showInheritance.isChecked = Global.settings.diagram.showInheritance
+        showInheritance.setOnCheckedChangeListener { _, _ ->
+            maySave = true
+        }
         val alphaIn = ObjectAnimator.ofFloat(indicator, View.ALPHA, 1F)
         alphaIn.duration = 0
         val alphaOut = ObjectAnimator.ofFloat(indicator, View.ALPHA, 1F, 0F)
@@ -223,6 +230,7 @@ class DiagramSettingsActivity : BaseActivity(R.string.diagram_settings) {
                 diagram.duplicates = duplicateLines.isChecked
                 diagram.displayIconBar = displayIconBar.isChecked
                 diagram.interactiveIconBar = interactiveIconBar.isChecked
+                diagram.showInheritance = showInheritance.isChecked
                 save()
             }
             Global.edited = true

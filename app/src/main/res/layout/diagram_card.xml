@@ -130,6 +130,18 @@
             android:textColor="@color/text_veiled"
             android:textSize="14sp"
             tools:text="Personal details" />
+
+        <TextView
+            android:id="@+id/card_inheritance"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:gravity="center_horizontal"
+            android:textColor="@color/primary"
+            android:textSize="14sp"
+            android:textStyle="bold"
+            android:visibility="gone"
+            tools:text="1/8 (12.5%)"
+            tools:visibility="visible" />
     </LinearLayout>
 
     <ImageView

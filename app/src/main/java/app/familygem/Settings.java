@@ -163,6 +163,7 @@ public class Settings {
         public boolean duplicates; // Duplicates lines
         public boolean displayIconBar;
         public boolean interactiveIconBar;
+        public boolean showInheritance;
 
         // Default values
         DiagramSettings init() {
@@ -176,6 +177,7 @@ public class Settings {
             duplicates = false;
             displayIconBar = false;
             interactiveIconBar = false;
+            showInheritance = false;
             return this;
         }
     }

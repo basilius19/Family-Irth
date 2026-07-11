@@ -69,6 +69,7 @@ import app.familygem.util.delete
 import app.familygem.util.getFamilyLabels
 import app.familygem.util.getSpouseRefs
 import app.familygem.util.sex
+import app.familyirth.engine.InheritanceCalculator
 import graph.gedcom.Bond
 import graph.gedcom.CurveLine
 import graph.gedcom.Graph
@@ -112,6 +113,7 @@ class DiagramFragment : BaseFragment(R.layout.diagram_fragment) {
     private var diagramJob: Job? = null
     private val graphicNodes: MutableList<GraphicMetric> = ArrayList()
     private val loadingImages: MutableList<Pair<Media, ImageView>> = ArrayList()
+    private var inheritanceResult: InheritanceCalculator.CalculationResult? = null
 
     companion object {
         @JvmField
@@ -231,6 +233,21 @@ class DiagramFragment : BaseFragment(R.layout.diagram_fragment) {
     }
 
     private suspend fun drawDiagram(currentGraph: Graph) {
+        inheritanceResult = if (Global.settings.diagram.showInheritance) {
+            val calculator = InheritanceCalculator(Global.gc)
+            val fulcrumPerson = currentGraph.personNodes.find { it.isFulcrumNode }?.person ?: Global.gc.getPerson(Global.indi)
+            if (fulcrumPerson != null) {
+                try {
+                    calculator.calculate(fulcrumPerson)
+                } catch (e: Exception) {
+                    e.printStackTrace()
+                    null
+                }
+            } else null
+        } else {
+            null
+        }
+
         withContext(Dispatchers.Main) {
             graphicNodes.clear()
             loadingImages.clear()
@@ -461,6 +478,23 @@ class DiagramFragment : BaseFragment(R.layout.diagram_fragment) {
             val data = U.twoDates(person, true)
             if (data.isEmpty()) dataView.visibility = GONE else dataView.text = data
             if (!U.isDead(person)) findViewById<View>(R.id.card_mourn).visibility = GONE
+
+            inheritanceResult?.let { result ->
+                val heirShare = result.heirs.find { it.person.id == person.id }
+                if (heirShare != null) {
+                    val inheritanceView = findViewById<TextView>(R.id.card_inheritance)
+                    inheritanceView.visibility = VISIBLE
+                    val percentage = String.format(Locale.getDefault(), "%.1f%%", (heirShare.finalPart.toDouble() / heirShare.finalBase.toDouble()) * 100)
+                    
+                    val label = when (heirShare.label) {
+                        "0" -> getString(R.string.mahjub)
+                        "reste" -> getString(R.string.asabah)
+                        else -> heirShare.label
+                    }
+                    
+                    inheritanceView.text = "$label\n${heirShare.finalPart}/${heirShare.finalBase}\n$percentage"
+                }
+            }
             
             if (Global.settings.diagram.displayIconBar) {
                 val iconBar = findViewById<LinearLayout>(R.id.card_icon_bar)
