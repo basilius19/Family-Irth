@@ -45,6 +45,12 @@ class InheritanceSettingsActivity : BaseActivity(R.string.inheritance_settings) 
             maySave = true
         }
 
+        val himariyya = binding.inheritanceSettingsHimariyya
+        himariyya.isChecked = Global.settings.inheritanceHimariyya
+        himariyya.setOnCheckedChangeListener { _, _ ->
+            maySave = true
+        }
+
         val group = binding.inheritanceSettingsMadhhabGroup
         val currentMadhhab = Global.settings.inheritanceMadhhab
         val currentId = when (currentMadhhab) {
@@ -80,6 +86,7 @@ class InheritanceSettingsActivity : BaseActivity(R.string.inheritance_settings) 
             Global.settings.diagram.displayIconBar = binding.inheritanceSettingsDisplayIconBar.isChecked
             Global.settings.diagram.interactiveIconBar = binding.inheritanceSettingsInteractiveIconBar.isChecked
             Global.settings.inheritanceSimplified = binding.inheritanceSettingsSimplified.isChecked
+            Global.settings.inheritanceHimariyya = binding.inheritanceSettingsHimariyya.isChecked
             val selectedId = binding.inheritanceSettingsMadhhabGroup.checkedRadioButtonId
             Global.settings.inheritanceMadhhab = when (selectedId) {
                 R.id.madhhab_joumhour -> "joumhour"

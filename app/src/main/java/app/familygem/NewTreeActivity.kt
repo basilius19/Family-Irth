@@ -20,6 +20,7 @@ import androidx.appcompat.app.AlertDialog
 import androidx.core.content.ContextCompat
 import androidx.core.net.toUri
 import androidx.lifecycle.lifecycleScope
+import app.familygem.constant.Extra
 import app.familygem.databinding.NewTreeActivityBinding
 import app.familygem.util.FileUtil
 import app.familygem.util.TreeUtil
@@ -35,9 +36,12 @@ import java.io.File
 
 class NewTreeActivity : BaseActivity(R.string.new_tree) {
 
+    private var currentPath: String? = null
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContent(NewTreeActivityBinding.inflate(layoutInflater).root)
+        currentPath = intent.getStringExtra(Extra.PATH)
         val referrer = Global.settings.referrer // DateID coming from a sharing
         val dateIdExists = referrer != null && referrer.matches("\\d{14}".toRegex())
 
@@ -47,7 +51,7 @@ class NewTreeActivity : BaseActivity(R.string.new_tree) {
             downloadShared.setOnClickListener {
                 progressView.visibility = View.VISIBLE
                 TreeUtil.launchDownloadSharedTree(
-                    lifecycleScope, this, referrer, progressView,
+                    lifecycleScope, this, referrer, progressView, currentPath,
                     { startActivity(Intent(this, TreesActivity::class.java)) }, { progressView.visibility = View.GONE })
             }
         else downloadShared.visibility = View.GONE
@@ -95,7 +99,7 @@ class NewTreeActivity : BaseActivity(R.string.new_tree) {
                 val uri = result.data?.data
                 if (uri != null) {
                     progressView.visibility = View.VISIBLE
-                    TreeUtil.launchUnzipTree(lifecycleScope, this, null, uri, progressView, {
+                    TreeUtil.launchUnzipTree(lifecycleScope, this, null, uri, progressView, currentPath, {
                         startActivity(Intent(this, TreesActivity::class.java))
                         /* TODO: In the strange case that the same tree suggested by the referrer is imported with a ZIP backup,
                                  we should cancel the referrer:
@@ -123,7 +127,7 @@ class NewTreeActivity : BaseActivity(R.string.new_tree) {
                 if (uri != null) {
                     progressView.visibility = View.VISIBLE
                     lifecycleScope.launch(IO) {
-                        TreeUtil.importGedcom(this@NewTreeActivity, uri, {
+                        TreeUtil.importGedcom(this@NewTreeActivity, uri, currentPath, {
                             // Successful import
                             onBackPressedDispatcher.onBackPressed()
                         }, { // Unsuccessful import
@@ -156,7 +160,7 @@ class NewTreeActivity : BaseActivity(R.string.new_tree) {
             Toast.makeText(this, e.localizedMessage, Toast.LENGTH_LONG).show()
             return
         }
-        Global.settings.addTree(Settings.Tree(num, title, 0, 0, null, null, null, 0))
+        Global.settings.addTree(Settings.Tree(num, title, 0, 0, null, null, null, 0, currentPath, null))
         Global.settings.openTree = num
         Global.settings.save()
         onBackPressedDispatcher.onBackPressed()
@@ -195,7 +199,7 @@ class NewTreeActivity : BaseActivity(R.string.new_tree) {
                         DownloadManager.STATUS_SUCCESSFUL -> {
                             finishDownload = true
                             TreeUtil.launchUnzipTree(
-                                lifecycleScope, this, zipFile, null, progressView,
+                                lifecycleScope, this, zipFile, null, progressView, currentPath,
                                 { startActivity(Intent(this, TreesActivity::class.java)) },
                                 { progressView.visibility = View.GONE; downloadButton.isEnabled = true })
                         }

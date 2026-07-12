@@ -82,13 +82,14 @@ class InheritanceCalculator(val gedcom: Gedcom) {
     fun calculate(deceased: Person): CalculationResult {
         val heirs = identifyAllHeirs(deceased)
         val hasChildren = heirs.any { (it.role == HeirRole.SON || it.role == HeirRole.DAUGHTER || it.role == HeirRole.SON_DESCENDANT) && !it.isMahjub }
-        
+        val isMushtarakah = isMushtarakah(heirs, hasChildren)
+
         // 1. Apply Blocking Rules
         applyExclusionRules(heirs, hasChildren)
 
         // 2. Initial Fixed Shares (GROUP level shares)
-        assignFixedShares(heirs, hasChildren)
-        assignGroups(heirs)
+        assignFixedShares(heirs, hasChildren, isMushtarakah)
+        assignGroups(heirs, isMushtarakah)
 
         val livingHeirs = heirs.filter { !it.isMahjub }
 
@@ -225,6 +226,9 @@ class InheritanceCalculator(val gedcom: Gedcom) {
             
             val groupLabel = if (h.isMahjub) "0"
                              else if (h.explanation == "umariyyah_case") "1/3 residue"
+                             else if (h.explanation == "himariyya_case") "1/3 mushtarakah"
+                             else if (h.explanation == "ibn_mubarak") "ibn_mubarak"
+                             else if (h.explanation == "akh_mubarak") "akh_mubarak"
                              else if (h.isAsabah) {
                                  if (h.share.numerator > 0) "${h.share.simplify()} + residue"
                                  else "reste"
@@ -543,7 +547,7 @@ class InheritanceCalculator(val gedcom: Gedcom) {
         }
     }
 
-    private fun assignFixedShares(heirs: List<Heir>, hasChildren: Boolean) {
+    private fun assignFixedShares(heirs: List<Heir>, hasChildren: Boolean, isMushtarakah: Boolean) {
         val hasMaleDesc = heirs.any { (it.role == HeirRole.SON || (it.role == HeirRole.SON_DESCENDANT && it.gender == "M")) && !it.isMahjub }
         val sibCount = heirs.count { !it.isMahjub && it.role in listOf(HeirRole.FULL_BROTHER, HeirRole.FULL_SISTER, HeirRole.CONSANGUINE_BROTHER, HeirRole.CONSANGUINE_SISTER, HeirRole.UTERINE_BROTHER, HeirRole.UTERINE_SISTER) }
 
@@ -606,6 +610,7 @@ class InheritanceCalculator(val gedcom: Gedcom) {
 
                             if (grandsonsSameLevel > 0 || (sisters >= 2 && grandsonsLowerLevel > 0)) {
                                 h.isAsabah = true
+                                if (sisters >= 2) h.explanation = "ibn_mubarak"
                             } else if (sisters == 0) {
                                 val granddaughtersCount = heirs.count { it.role == HeirRole.SON_DESCENDANT && it.gender == "F" && it.distance == h.distance && !it.isMahjub }
                                 h.share = if (granddaughtersCount == 1) Fraction(1, 2) else Fraction(2, 3)
@@ -617,18 +622,18 @@ class InheritanceCalculator(val gedcom: Gedcom) {
                 }
                 HeirRole.UTERINE_BROTHER, HeirRole.UTERINE_SISTER -> {
                     val uterineCount = heirs.count { (it.role == HeirRole.UTERINE_BROTHER || it.role == HeirRole.UTERINE_SISTER) && !it.isMahjub }
-                    val fullBrothers = heirs.filter { it.role == HeirRole.FULL_BROTHER && !it.isMahjub }
-                    val motherHeir = heirs.find { it.role == HeirRole.MOTHER && !it.isMahjub }
-                    val spouse = heirs.find { (it.role == HeirRole.HUSBAND || it.role == HeirRole.WIFE) && !it.isMahjub }
-                    val fatherHeir = heirs.find { it.role == HeirRole.FATHER && !it.isMahjub }
-                    val isMushtarakah = fullBrothers.isNotEmpty() && motherHeir != null && spouse != null && !hasChildren && fatherHeir == null
+                    val fullSibs = heirs.filter { (it.role == HeirRole.FULL_BROTHER || it.role == HeirRole.FULL_SISTER) && !it.isMahjub }
                     
-                    val count = if (isMushtarakah) uterineCount + fullBrothers.size else uterineCount
+                    val count = if (isMushtarakah) uterineCount + fullSibs.size else uterineCount
                     h.share = if (count == 1) Fraction(1, 6) else Fraction(1, 3)
+                    if (isMushtarakah) h.explanation = "himariyya_case"
                 }
                 HeirRole.FULL_SISTER -> {
                     val brothers = heirs.filter { it.role == HeirRole.FULL_BROTHER && !it.isMahjub }
-                    if (brothers.isNotEmpty()) h.isAsabah = true
+                    if (isMushtarakah) {
+                        h.share = Fraction(1, 3)
+                        h.explanation = "himariyya_case"
+                    } else if (brothers.isNotEmpty()) h.isAsabah = true
                     else if (hasChildren && heirs.none { (it.role == HeirRole.SON || (it.role == HeirRole.SON_DESCENDANT && it.gender == "M")) && !it.isMahjub }) h.isAsabah = true
                     else {
                         val count = heirs.count { it.role == HeirRole.FULL_SISTER && !it.isMahjub }
@@ -636,21 +641,20 @@ class InheritanceCalculator(val gedcom: Gedcom) {
                     }
                 }
                 HeirRole.FULL_BROTHER -> {
-                    val uterineCount = heirs.count { (it.role == HeirRole.UTERINE_BROTHER || it.role == HeirRole.UTERINE_SISTER) && !it.isMahjub }
-                    val motherHeir = heirs.find { it.role == HeirRole.MOTHER && !it.isMahjub }
-                    val spouse = heirs.find { (it.role == HeirRole.HUSBAND || it.role == HeirRole.WIFE) && !it.isMahjub }
-                    val fatherHeir = heirs.find { it.role == HeirRole.FATHER && !it.isMahjub }
-
-                    val isMushtarakah = uterineCount >= 1 && motherHeir != null && spouse != null && !hasChildren && fatherHeir == null
                     if (isMushtarakah) {
                         h.share = Fraction(1, 3)
+                        h.explanation = "himariyya_case"
                     } else {
                         h.isAsabah = true
                     }
                 }
                 HeirRole.CONSANGUINE_SISTER -> {
                     val consBrothers = heirs.filter { it.role == HeirRole.CONSANGUINE_BROTHER && !it.isMahjub }
-                    if (consBrothers.isNotEmpty()) h.isAsabah = true
+                    if (consBrothers.isNotEmpty()) {
+                        h.isAsabah = true
+                        val fullSisters = heirs.count { it.role == HeirRole.FULL_SISTER && !it.isMahjub }
+                        if (fullSisters >= 2) h.explanation = "akh_mubarak"
+                    }
                     else if (hasChildren && heirs.none { (it.role == HeirRole.SON || (it.role == HeirRole.SON_DESCENDANT && it.gender == "M")) && !it.isMahjub }) h.isAsabah = true
                     else {
                         val fullSisters = heirs.count { it.role == HeirRole.FULL_SISTER && !it.isMahjub }
@@ -768,10 +772,11 @@ class InheritanceCalculator(val gedcom: Gedcom) {
         }
     }
 
-    private fun assignGroups(heirs: List<Heir>) {
+    private fun assignGroups(heirs: List<Heir>, isMushtarakah: Boolean) {
         var gid = 0
         
         fun getGroupKey(h: Heir): String {
+            if (isMushtarakah && (h.role == HeirRole.FULL_BROTHER || h.role == HeirRole.FULL_SISTER)) return "uterine_siblings"
             return when (h.role) {
                 HeirRole.SON, HeirRole.DAUGHTER -> "descendants"
                 HeirRole.FULL_BROTHER, HeirRole.FULL_SISTER -> "full_siblings"
@@ -790,6 +795,20 @@ class InheritanceCalculator(val gedcom: Gedcom) {
                     gid++
                 }
             }
+    }
+
+    private fun isMushtarakah(heirs: List<Heir>, hasChildren: Boolean): Boolean {
+        if (!Global.settings.inheritanceHimariyya) return false
+        val husband = heirs.find { it.role == HeirRole.HUSBAND && !it.isMahjub } ?: return false
+        val motherOrGrandmother = heirs.find { (it.role == HeirRole.MOTHER || it.role == HeirRole.GRANDMOTHER) && !it.isMahjub } ?: return false
+        val uterineSiblings = heirs.filter { (it.role == HeirRole.UTERINE_BROTHER || it.role == HeirRole.UTERINE_SISTER) && !it.isMahjub }
+        if (uterineSiblings.size < 2) return false
+        val fullBrothers = heirs.filter { it.role == HeirRole.FULL_BROTHER && !it.isMahjub }
+        if (fullBrothers.isEmpty()) return false
+        val father = heirs.find { it.role == HeirRole.FATHER && !it.isMahjub }
+        val paternalGrandfather = heirs.find { it.role == HeirRole.PATERNAL_GRANDFATHER && !it.isMahjub }
+
+        return !hasChildren && father == null && paternalGrandfather == null
     }
 
     private fun getSpouseFamiliesRobust(p: Person): List<Family> = gedcom.families.filter { fam -> fam.husbandRefs.any { it.ref == p.id } || fam.wifeRefs.any { it.ref == p.id } }

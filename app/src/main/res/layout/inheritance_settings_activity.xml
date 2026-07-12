@@ -115,5 +115,12 @@
                 android:text="@string/omariyatayn_ibn_abbas" />
         </RadioGroup>
 
+        <androidx.appcompat.widget.SwitchCompat
+            android:id="@+id/inheritanceSettings_himariyya"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="30dp"
+            android:text="@string/himariyya_case" />
+
     </LinearLayout>
 </ScrollView>

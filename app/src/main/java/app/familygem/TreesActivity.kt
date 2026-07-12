@@ -268,7 +268,9 @@ class TreesActivity : AppCompatActivity() {
 
         findViewById<View>(R.id.fab).setOnClickListener {
             welcome.hide()
-            startActivity(Intent(this, NewTreeActivity::class.java))
+            val intent = Intent(this, NewTreeActivity::class.java)
+            intent.putExtra(Extra.PATH, currentPath)
+            startActivity(intent)
         }
 
         if ((!birthdayNotifyTapped(intent) && !autoOpenedTree && intent.getBooleanExtra(Extra.AUTO_LOAD_TREE, false))

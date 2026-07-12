@@ -163,6 +163,8 @@ class InheritanceFragment : BaseFragment() {
                     "0" -> getString(R.string.mahjub)
                     "reste" -> getString(R.string.asabah)
                     "1/3 residue" -> if (Locale.getDefault().language == "fr") "1/3 du reste" else "1/3 " + getString(R.string.residue).lowercase()
+                    "ibn_mubarak" -> getString(R.string.ibn_mubarak)
+                    "akh_mubarak" -> getString(R.string.akh_mubarak)
                     else -> {
                         if (heirShare.label.endsWith(" + residue")) {
                             heirShare.label.replace("residue", getString(R.string.residue).lowercase())
@@ -243,6 +245,8 @@ class InheritanceFragment : BaseFragment() {
             "daughter_with_son" -> R.string.daughter_with_son
             "daughters_2_3" -> R.string.daughters_2_3
             "daughter_1_2" -> R.string.daughter_1_2
+            "ibn_mubarak" -> R.string.ibn_mubarak
+            "akh_mubarak" -> R.string.akh_mubarak
             else -> 0
         }
         return if (resId != 0) getString(resId) else key

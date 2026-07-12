@@ -344,7 +344,7 @@ object TreeUtil {
     }
 
     /** Imports a GEDCOM provided by an URI. */
-    suspend fun importGedcom(context: Context, uri: Uri, onSuccess: () -> Unit, onFail: () -> Unit) {
+    suspend fun importGedcom(context: Context, uri: Uri, path: String? = null, onSuccess: () -> Unit, onFail: () -> Unit) {
         val onSuccessWithMessage = {
             Toast.makeText(context, R.string.tree_imported_ok, Toast.LENGTH_LONG).show()
             onSuccess()
@@ -372,7 +372,7 @@ object TreeUtil {
             if (name.lastIndexOf('.') > 0) // Removes the extension
                 name = name.substring(0, name.lastIndexOf('.'))
             // Saves the settings
-            Global.settings.addTree(Tree(id, name, gedcom.people.size, countGenerations(gedcom, null), findRootId(gedcom), null, null, 0))
+            Global.settings.addTree(Tree(id, name, gedcom.people.size, countGenerations(gedcom, null), findRootId(gedcom), null, null, 0, path, null))
             Notifier(context, gedcom, id, Notifier.What.CREATE)
             withContext(Main) {
                 // If necessary propose to show advanced tools
@@ -406,7 +406,7 @@ object TreeUtil {
      * @param onReset Action to restore interface (usually hiding progress view)
      */
     fun launchDownloadSharedTree(
-        scope: CoroutineScope, context: Context, dateId: String, progressView: ProgressView, onRefresh: () -> Unit, onReset: () -> Unit
+        scope: CoroutineScope, context: Context, dateId: String, progressView: ProgressView, path: String? = null, onRefresh: () -> Unit, onReset: () -> Unit
     ) {
         scope.launch(IO) {
             val onRefreshEnriched = {
@@ -426,11 +426,11 @@ object TreeUtil {
                                 .setMessage(context.getString(R.string.backup_invalid) + error + "\nDownload it again or unzip anyway?")
                                 .setNeutralButton("Download again") { _, _ ->
                                     progressView.visibility = View.VISIBLE
-                                    launchDownloadSharedTree(scope, context, dateId, progressView, onRefresh, onReset)
+                                    launchDownloadSharedTree(scope, context, dateId, progressView, path, onRefresh, onReset)
                                 }.setPositiveButton("Unzip") { _, _ ->
                                     progressView.visibility = View.VISIBLE
                                     val file = File(context.externalCacheDir, "$dateId.zip")
-                                    launchUnzipTree(scope, context, file, null, progressView, onRefreshEnriched, onReset)
+                                    launchUnzipTree(scope, context, file, null, progressView, path, onRefreshEnriched, onReset)
                                 }.setOnCancelListener { onRefresh() }.show()
                             onReset()
                         }
@@ -440,7 +440,7 @@ object TreeUtil {
                         onRefresh()
                     }
                 }
-            }.onSuccess { launchUnzipTree(scope, context, it, null, progressView, onRefreshEnriched, onReset) }
+            }.onSuccess { launchUnzipTree(scope, context, it, null, progressView, path, onRefreshEnriched, onReset) }
         }
     }
 
@@ -451,9 +451,9 @@ object TreeUtil {
      */
     fun launchUnzipTree(
         scope: CoroutineScope, context: Context, zipFile: File?, zipUri: Uri?,
-        progressView: ProgressView, onRefresh: () -> Unit, onReset: () -> Unit
+        progressView: ProgressView, path: String? = null, onRefresh: () -> Unit, onReset: () -> Unit
     ) = scope.launch(IO) {
-        unzipTree(context, zipFile, zipUri, progressView).onFailure { exception ->
+        unzipTree(context, zipFile, zipUri, progressView, path).onFailure { exception ->
             withContext(Main) {
                 if (exception is PartialSuccessException) {
                     AlertDialog.Builder(context).setMessage(exception.message)
@@ -513,7 +513,7 @@ object TreeUtil {
      * Used equally by: Simpsons example, backup files and shared trees.
      * @return Result with the ID of the brand new tree (unused)
      */
-    private suspend fun unzipTree(context: Context, zipFile: File?, zipUri: Uri?, progress: ProgressView? = null): Result<Int> =
+    private suspend fun unzipTree(context: Context, zipFile: File?, zipUri: Uri?, progress: ProgressView? = null, path: String? = null): Result<Int> =
         try {
             val treeId = Global.settings.max() + 1
             var mediaDir = context.getExternalFilesDir(treeId.toString())
@@ -536,7 +536,7 @@ object TreeUtil {
             json = updateSettingsLanguage(json)
             val gson = Gson()
             val zipped = gson.fromJson(json, Settings.ZippedTree::class.java)
-            val tree = Tree(treeId, zipped.title, zipped.persons, zipped.generations, zipped.root, zipped.settings, zipped.shares, zipped.grade)
+            val tree = Tree(treeId, zipped.title, zipped.persons, zipped.generations, zipped.root, zipped.settings, zipped.shares, zipped.grade, path, null)
             Global.settings.addTree(tree)
             settingsFile.delete()
             // Tree coming from sharing intended for comparison

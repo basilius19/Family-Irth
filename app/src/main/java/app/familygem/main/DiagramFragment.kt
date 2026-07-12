@@ -618,6 +618,9 @@ class DiagramFragment : BaseFragment(R.layout.diagram_fragment) {
                     "0" -> getString(R.string.mahjub)
                     "reste" -> getString(R.string.asabah)
                     "1/3 residue" -> if (Locale.getDefault().language == "fr") "1/3 du reste" else "1/3 " + getString(R.string.residue).lowercase()
+                    "1/3 mushtarakah" -> "1/3 " + getString(R.string.mushtarakah).lowercase()
+                    "ibn_mubarak" -> getString(R.string.ibn_mubarak)
+                    "akh_mubarak" -> getString(R.string.akh_mubarak)
                     else -> {
                         if (heirShare.label.endsWith(" + residue")) {
                             heirShare.label.replace("residue", getString(R.string.residue).lowercase())
@@ -712,6 +715,9 @@ class DiagramFragment : BaseFragment(R.layout.diagram_fragment) {
                     "0" -> getString(R.string.mahjub)
                     "reste" -> getString(R.string.asabah)
                     "1/3 residue" -> if (Locale.getDefault().language == "fr") "1/3 du reste" else "1/3 " + getString(R.string.residue).lowercase()
+                    "1/3 mushtarakah" -> "1/3 " + getString(R.string.mushtarakah).lowercase()
+                    "ibn_mubarak" -> getString(R.string.ibn_mubarak)
+                    "akh_mubarak" -> getString(R.string.akh_mubarak)
                     else -> {
                         if (heirShare.label.endsWith(" + residue")) {
                             heirShare.label.replace("residue", getString(R.string.residue).lowercase())

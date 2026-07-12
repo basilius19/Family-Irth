@@ -191,6 +191,10 @@
     <string name="display_icon_bar">Display icon bar</string>
     <string name="interactive_icon_bar">Interactive icon bar</string>
     <string name="show_inheritance">Show inheritance</string>
+    <string name="himariyya_case">Mushtarakah / Himariyya case</string>
+    <string name="ibn_mubarak">Ibn Mubarak (Blessed grandson)</string>
+    <string name="akh_mubarak">Akh Mubarak (Blessed brother)</string>
+    <string name="mushtarakah">Mushtarakah</string>
     <string name="inheritance_display">%1$s\n%2$d/%3$d\n%4$s</string>
     <string name="order_by">Sort by</string>
     <string name="id">ID</string>

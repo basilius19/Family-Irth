@@ -384,6 +384,8 @@
     <string name="awl">عول</string>
     <string name="radd">رد</string>
     <string name="tashih">تصحيح</string>
+    <string name="himariyya_case">المشركة / الحمارية</string>
+    <string name="mushtarakah">المشركة</string>
     <string name="base_share">أصل المسألة: %d</string>
     <string name="share_value">%d / %d سهم</string>
     <string name="heir_husband">الزوج</string>

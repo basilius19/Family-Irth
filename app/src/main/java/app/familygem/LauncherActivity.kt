@@ -52,7 +52,7 @@ class LauncherActivity : AppCompatActivity() {
             if (dateId != null) {
                 if (BuildConfig.PASS_KEY.isNotEmpty()) {
                     val progressView = findViewById<ProgressView>(R.id.launcher_progress)
-                    TreeUtil.launchDownloadSharedTree(lifecycleScope, this, dateId, progressView, startTrees)
+                    TreeUtil.launchDownloadSharedTree(lifecycleScope, this, dateId, progressView, null, startTrees)
                     { progressView.visibility = View.GONE }
                 } else {
                     startTrees()
@@ -61,7 +61,7 @@ class LauncherActivity : AppCompatActivity() {
             } // The URI comes from a click on a .ged file
             else if (uri.scheme == "file" || uri.scheme == "content") {
                 lifecycleScope.launch(Dispatchers.Default) {
-                    TreeUtil.importGedcom(this@LauncherActivity, uri, startTrees, startTrees)
+                    TreeUtil.importGedcom(this@LauncherActivity, uri, null, startTrees, startTrees)
                 }
             } else {
                 startTrees()
