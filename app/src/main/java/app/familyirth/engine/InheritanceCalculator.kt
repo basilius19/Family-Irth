@@ -124,9 +124,53 @@ class InheritanceCalculator(val gedcom: Gedcom) {
         val hasAsabah = livingHeirs.any { it.isAsabah }
 
         if (totalFixedPartsOnOriginalAsl > originalAsl) {
-            // Awl
-            masalahBase = totalFixedPartsOnOriginalAsl
-            // parts remain same as partsOnOriginalAsl
+            if (Global.settings.inheritanceAwl == "ibn_abbas") {
+                // Ibn Abbas view: Prioritized heirs take their full share, others take the remainder.
+                val prioritizedHeirs = livingHeirs.filter { isPrioritized(it.role) }
+                val delayedHeirs = livingHeirs.filter { !isPrioritized(it.role) }
+
+                var totalPrioritizedParts = 0L
+                val accountedGroupsP = mutableSetOf<Int>()
+                prioritizedHeirs.forEach { h ->
+                    if (h.share.numerator > 0) {
+                        val p = h.share.numerator * (originalAsl / h.share.denominator)
+                        if (h.groupId == -1 || h.groupId !in accountedGroupsP) {
+                            totalPrioritizedParts += p
+                            if (h.groupId != -1) accountedGroupsP.add(h.groupId)
+                        }
+                    }
+                }
+
+                val remainderForDelayed = kotlin.math.max(0L, originalAsl - totalPrioritizedParts)
+
+                var totalDelayedOriginalParts = 0L
+                val accountedGroupsD = mutableSetOf<Int>()
+                delayedHeirs.forEach { h ->
+                    if (h.share.numerator > 0) {
+                        val p = h.share.numerator * (originalAsl / h.share.denominator)
+                        if (h.groupId == -1 || h.groupId !in accountedGroupsD) {
+                            totalDelayedOriginalParts += p
+                            if (h.groupId != -1) accountedGroupsD.add(h.groupId)
+                        }
+                    }
+                }
+
+                if (totalDelayedOriginalParts > 0) {
+                    masalahBase = originalAsl * totalDelayedOriginalParts
+                    prioritizedHeirs.forEach { h ->
+                        partsOnOriginalAsl[h.person] = (h.share.numerator * (originalAsl / h.share.denominator)) * totalDelayedOriginalParts
+                    }
+                    delayedHeirs.forEach { h ->
+                        val originalPart = h.share.numerator * (originalAsl / h.share.denominator)
+                        partsOnOriginalAsl[h.person] = originalPart * remainderForDelayed
+                    }
+                } else {
+                    masalahBase = originalAsl
+                }
+            } else {
+                // Awl
+                masalahBase = totalFixedPartsOnOriginalAsl
+            }
         } else if (totalFixedPartsOnOriginalAsl < originalAsl && !hasAsabah) {
             // Radd
             val raddResult = handleRadd(heirs)
@@ -828,5 +872,13 @@ class InheritanceCalculator(val gedcom: Gedcom) {
             HeirRole.SON_DESCENDANT -> "son_descendants_${h.distance}"
             else -> h.role.name
         }
+    }
+
+    private fun isPrioritized(role: HeirRole): Boolean {
+        return role in listOf(
+            HeirRole.HUSBAND, HeirRole.WIFE, HeirRole.MOTHER, HeirRole.FATHER,
+            HeirRole.PATERNAL_GRANDFATHER, HeirRole.GRANDMOTHER,
+            HeirRole.UTERINE_BROTHER, HeirRole.UTERINE_SISTER
+        )
     }
 }

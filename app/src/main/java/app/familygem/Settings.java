@@ -60,6 +60,7 @@ public class Settings {
     public boolean inheritanceSimplified;
     public String inheritanceMadhhab;
     public String inheritanceOmariyatayn;
+    public String inheritanceAwl;
     public boolean inheritanceHimariyya;
     public boolean shareAgreement;
     public boolean premium;
@@ -85,6 +86,7 @@ public class Settings {
         inheritanceSimplified = false;
         inheritanceMadhhab = "joumhour";
         inheritanceOmariyatayn = "joumhour";
+        inheritanceAwl = "joumhour";
         inheritanceHimariyya = true;
         if (diagram != null) {
             diagram.showInheritance = true;

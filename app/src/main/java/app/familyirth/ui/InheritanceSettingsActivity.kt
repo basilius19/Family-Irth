@@ -55,6 +55,12 @@ class InheritanceSettingsActivity : BaseActivity(R.string.inheritance_settings) 
             maySave = true
         }
 
+        val awl = binding.inheritanceSettingsAwl
+        awl.isChecked = Global.settings.inheritanceAwl == "joumhour"
+        awl.setOnCheckedChangeListener { _, _ ->
+            maySave = true
+        }
+
         val omariyatayn = binding.inheritanceSettingsOmariyatayn
         omariyatayn.isChecked = Global.settings.inheritanceOmariyatayn == "joumhour"
         omariyatayn.setOnCheckedChangeListener { _, _ ->
@@ -78,22 +84,27 @@ class InheritanceSettingsActivity : BaseActivity(R.string.inheritance_settings) 
                 R.id.madhhab_hanafi -> {
                     binding.inheritanceSettingsHimariyya.isChecked = false
                     binding.inheritanceSettingsOmariyatayn.isChecked = true
+                    binding.inheritanceSettingsAwl.isChecked = true
                 }
                 R.id.madhhab_hanbali -> {
                     binding.inheritanceSettingsHimariyya.isChecked = false
                     binding.inheritanceSettingsOmariyatayn.isChecked = true
+                    binding.inheritanceSettingsAwl.isChecked = true
                 }
                 R.id.madhhab_maliki -> {
                     binding.inheritanceSettingsHimariyya.isChecked = true
                     binding.inheritanceSettingsOmariyatayn.isChecked = true
+                    binding.inheritanceSettingsAwl.isChecked = true
                 }
                 R.id.madhhab_chafi3i -> {
                     binding.inheritanceSettingsHimariyya.isChecked = true
                     binding.inheritanceSettingsOmariyatayn.isChecked = true
+                    binding.inheritanceSettingsAwl.isChecked = true
                 }
                 R.id.madhhab_joumhour -> {
                     binding.inheritanceSettingsHimariyya.isChecked = true
                     binding.inheritanceSettingsOmariyatayn.isChecked = true
+                    binding.inheritanceSettingsAwl.isChecked = true
                 }
             }
         }
@@ -109,6 +120,7 @@ class InheritanceSettingsActivity : BaseActivity(R.string.inheritance_settings) 
             Global.settings.inheritanceSimplified = binding.inheritanceSettingsSimplified.isChecked
             Global.settings.inheritanceHimariyya = binding.inheritanceSettingsHimariyya.isChecked
             Global.settings.inheritanceOmariyatayn = if (binding.inheritanceSettingsOmariyatayn.isChecked) "joumhour" else "ibn_abbas"
+            Global.settings.inheritanceAwl = if (binding.inheritanceSettingsAwl.isChecked) "joumhour" else "ibn_abbas"
             
             val selectedId = binding.inheritanceSettingsMadhhabGroup.checkedRadioButtonId
             Global.settings.inheritanceMadhhab = when (selectedId) {
