@@ -66,7 +66,7 @@ class ExportTest {
         FileOutputStream(gedcomFile).use { inputStream.copyTo(it) }
         assertTrue(gedcomFile.isFile)
         // This import fails on Android 5 and 6 throwing a strange OutOfMemory error
-        TreeUtil.importGedcom(appContext, Uri.fromFile(gedcomFile), {}, {})
+        TreeUtil.importGedcom(appContext, Uri.fromFile(gedcomFile), null, {}, {})
         Espresso.pressBack()
         assertEquals(Global.settings.trees.size, 1)
         val mediaTree = Global.settings.trees[Global.settings.trees.size - 1]

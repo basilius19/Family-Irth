@@ -325,7 +325,7 @@ class TreesActivity : AppCompatActivity() {
             .setOnCancelListener { onCancel() }
             .setPositiveButton(R.string.download) { _, _ ->
                 progress.visibility = View.VISIBLE
-                TreeUtil.launchDownloadSharedTree(lifecycleScope, this, dateId, progress, {
+                TreeUtil.launchDownloadSharedTree(lifecycleScope, this, dateId, progress, currentPath, {
                     progress.visibility = View.GONE
                     updateList()
                 }, { progress.visibility = View.GONE })

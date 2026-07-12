@@ -302,7 +302,7 @@ class BackupActivity : AppCompatActivity() {
                             button.isEnabled = false
                             viewModel.working(true)
                             (activity as? BackupActivity)?.binding?.backupProgress?.let { progressView ->
-                                TreeUtil.launchUnzipTree(lifecycleScope, requireContext(), null, file.uri, progressView, {
+                                TreeUtil.launchUnzipTree(lifecycleScope, requireContext(), null, file.uri, progressView, null, {
                                     button.isEnabled = true
                                     viewModel.listActualTrees()
                                 }) { viewModel.working(false) }
