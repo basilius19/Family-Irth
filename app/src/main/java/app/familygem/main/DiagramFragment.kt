@@ -339,19 +339,7 @@ class DiagramFragment : BaseFragment(R.layout.diagram_fragment) {
     }
 
     private fun refreshInheritance() {
-        if (!Global.settings.diagram.showInheritance) {
-            graphicNodes.forEach { if (it is GraphicPerson) it.findViewById<View>(R.id.card_inheritance).visibility = GONE }
-            return
-        }
-        val fulcrumPerson = graph.personNodes.find { it.isFulcrumNode }?.person ?: Global.gc.getPerson(Global.indi)
-        inheritanceResult = if (fulcrumPerson != null) {
-            try {
-                InheritanceCalculator(Global.gc).calculate(fulcrumPerson)
-            } catch (e: Exception) {
-                null
-            }
-        } else null
-        graphicNodes.forEach { if (it is GraphicPerson) it.updateInheritance() }
+        refreshAll()
     }
 
     private fun displaceDiagram(currentGraph: Graph) {

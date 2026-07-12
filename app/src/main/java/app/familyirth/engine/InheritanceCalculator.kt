@@ -271,6 +271,7 @@ class InheritanceCalculator(val gedcom: Gedcom) {
             val groupLabel = if (h.isMahjub) "0"
                              else if (h.explanation == "umariyyah_case") "1/3 residue"
                              else if (h.explanation == "himariyya_case") "1/3 mushtarakah"
+                             else if (h.explanation == "spouse_fardan_wa_raddan") "Fardan wa raddan"
                              else if (h.explanation == "ibn_mubarak") "ibn_mubarak"
                              else if (h.explanation == "akh_mubarak") "akh_mubarak"
                              else if (h.isAsabah) {
@@ -792,6 +793,15 @@ class InheritanceCalculator(val gedcom: Gedcom) {
             )
         } else {
             val totalSpouseShare = spouses.fold(Fraction(0, 1)) { acc, s -> acc.add(s.share) }.simplify()
+
+            if (others.isEmpty()) {
+                // Fardan wa raddan for spouse when no other heirs
+                val parts = mutableMapOf<Person, Long>()
+                spouses.forEach { it.explanation = "spouse_fardan_wa_raddan" }
+                parts[spouses.first().person] = 1L
+                return CalculationStep(StepType.RADD, 1L, parts)
+            }
+
             val remaining = totalSpouseShare.denominator - totalSpouseShare.numerator
             
             val commonOthers = if (others.isEmpty()) 1L else others.fold(1L) { acc, h -> Fraction.lcm(acc, h.share.denominator) }
