@@ -107,6 +107,10 @@ public class Global extends Application {
             if (!settings.trees.isEmpty())
                 settings.referrer = null;
             settings.save();
+        } else {
+            if (!settings.saveInheritanceSettings) {
+                settings.resetInheritance();
+            }
         }
         boolean toBeSaved = false;
         // Diagram settings were (probably) introduced in version 0.7.4
@@ -154,6 +158,10 @@ public class Global extends Application {
      * Modifications to the text coming from files/settings.json
      */
     private static String updateSettings(String json) {
+        // Save inheritance settings (introduced in version 1.1.x)
+        if (!json.contains("\"saveInheritanceSettings\"")) {
+            json = json.replace("\"expert\":", "\"saveInheritanceSettings\":true,\"expert\":");
+        }
         // Little numbers in diagram settings (introduced in version 1.1)
         if (!(json.contains("\"numbers\":true") || json.contains("\"numbers\":false"))) {
             json = json.replace("\"diagram\":{", "\"diagram\":{\"numbers\":true,");

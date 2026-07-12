@@ -257,6 +257,10 @@ class TreesActivity : AppCompatActivity() {
             startActivity(Intent(this, SettingsActivity::class.java))
             return@setOnMenuItemClickListener false
         }
+        bar.menu.add(0, 98, 0, R.string.inheritance_settings).setOnMenuItemClickListener {
+            app.familyirth.ui.InheritanceUtil.showSettingsDialog(this) {}
+            true
+        }
         bar.menu.add(0, 99, 0, "Verify Algorithm").setOnMenuItemClickListener {
             lifecycleScope.launch {
                 app.familyirth.util.InheritanceVerifier.verifyAll()

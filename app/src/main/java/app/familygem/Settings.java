@@ -56,6 +56,7 @@ public class Settings {
      * Displays or hides all advanced tools.
      */
     public boolean expert;
+    public boolean saveInheritanceSettings;
     public boolean inheritanceSimplified;
     public String inheritanceMadhhab;
     public String inheritanceOmariyatayn;
@@ -75,10 +76,21 @@ public class Settings {
         notifyTime = "12:00";
         backup = true;
         backupUri = BackupViewModel.NO_URI;
+        saveInheritanceSettings = true;
+        diagram = new DiagramSettings().init();
+        resetInheritance();
+    }
+
+    public void resetInheritance() {
+        inheritanceSimplified = false;
         inheritanceMadhhab = "joumhour";
         inheritanceOmariyatayn = "joumhour";
         inheritanceHimariyya = true;
-        diagram = new DiagramSettings().init();
+        if (diagram != null) {
+            diagram.showInheritance = true;
+            diagram.displayIconBar = true;
+            diagram.interactiveIconBar = true;
+        }
     }
 
     public int max() {
@@ -179,9 +191,9 @@ public class Settings {
             spouses = true;
             numbers = true;
             duplicates = false;
-            displayIconBar = false;
-            interactiveIconBar = false;
-            showInheritance = false;
+            displayIconBar = true;
+            interactiveIconBar = true;
+            showInheritance = true;
             return this;
         }
     }

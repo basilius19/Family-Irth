@@ -398,11 +398,13 @@
     <string name="residue">Reste</string>
     <string name="estate_value">Valeur de la succession</string>
     <string name="inheritance_settings">Paramètres d\'héritage</string>
+    <string name="save_settings">Sauvegarder les paramètres</string>
     <string name="display_mode">Mode d\'affichage</string>
     <string name="mode_simplified">Simplifié</string>
     <string name="mode_full">Complet (Étudiant)</string>
     <string name="amount">Montant</string>
     <string name="omariyatayn">Omariyatayn</string>
+    <string name="omariyatayn_description">Abdullah ibn Abbas VS Joumhour (+Omar)</string>
     <string name="omariyatayn_omar">Joumhour (Omar)</string>
     <string name="omariyatayn_ibn_abbas">Abdellah ibn Abbas</string>
     <string name="awl">Awl</string>
@@ -469,6 +471,8 @@
     <string name="ibn_mubarak">Ibn Mubarak (Petit-fils béni)</string>
     <string name="akh_mubarak">Akh Mubarak (Frère béni)</string>
     <string name="himariyya_case">Cas de la Musharraka / Himariyya</string>
+    <string name="mousharaka_description">Hanafites + Hanbalites VS Joumhour (Malikites + Chaféites + ʿUmar)</string>
     <string name="mushtarakah">Musharraka</string>
     <string name="inheritance_display">%1$s\n%2$d/%3$d\n%4$s</string>
+    <string name="to_share">à partager</string>
 </resources>

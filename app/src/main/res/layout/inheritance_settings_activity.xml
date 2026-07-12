@@ -19,10 +19,17 @@
         android:text="@string/inheritance_settings" />
 
     <androidx.appcompat.widget.SwitchCompat
-        android:id="@+id/inheritanceSettings_showInheritance"
+        android:id="@+id/inheritanceSettings_saveSettings"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:layout_marginTop="20dp"
+        android:text="@string/save_settings" />
+
+    <androidx.appcompat.widget.SwitchCompat
+        android:id="@+id/inheritanceSettings_showInheritance"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="30dp"
         android:text="@string/show_inheritance" />
 
     <androidx.appcompat.widget.SwitchCompat
@@ -90,30 +97,20 @@
             android:text="@string/madhhab_hanbali" />
         </RadioGroup>
 
-        <TextView
-            android:layout_width="wrap_content"
+        <androidx.appcompat.widget.SwitchCompat
+            android:id="@+id/inheritanceSettings_omariyatayn"
+            android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="30dp"
             android:text="@string/omariyatayn" />
 
-        <RadioGroup
-            android:id="@+id/inheritanceSettings_omariyataynGroup"
-            android:layout_width="match_parent"
+        <TextView
+            android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:layout_marginTop="10dp">
-
-            <RadioButton
-                android:id="@+id/omariyatayn_omar"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:text="@string/omariyatayn_omar" />
-
-            <RadioButton
-                android:id="@+id/omariyatayn_ibn_abbas"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:text="@string/omariyatayn_ibn_abbas" />
-        </RadioGroup>
+            android:layout_marginStart="20dp"
+            android:text="@string/omariyatayn_description"
+            android:textSize="12sp"
+            android:textColor="@color/gray_text" />
 
         <androidx.appcompat.widget.SwitchCompat
             android:id="@+id/inheritanceSettings_himariyya"
@@ -121,6 +118,14 @@
             android:layout_height="wrap_content"
             android:layout_marginTop="30dp"
             android:text="@string/himariyya_case" />
+
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="20dp"
+            android:text="@string/mousharaka_description"
+            android:textSize="12sp"
+            android:textColor="@color/gray_text" />
 
     </LinearLayout>
 </ScrollView>

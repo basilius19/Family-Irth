@@ -192,10 +192,12 @@
     <string name="interactive_icon_bar">Interactive icon bar</string>
     <string name="show_inheritance">Show inheritance</string>
     <string name="himariyya_case">Mushtarakah / Himariyya case</string>
+    <string name="mousharaka_description">Hanafis + Hanbalis VS Jumhur (Malikis + Shafi\'is + \'Umar)</string>
     <string name="ibn_mubarak">Ibn Mubarak (Blessed grandson)</string>
     <string name="akh_mubarak">Akh Mubarak (Blessed brother)</string>
     <string name="mushtarakah">Mushtarakah</string>
     <string name="inheritance_display">%1$s\n%2$d/%3$d\n%4$s</string>
+    <string name="to_share">to share</string>
     <string name="order_by">Sort by</string>
     <string name="id">ID</string>
     <string name="surname">Surname</string>
@@ -444,6 +446,7 @@
     <string name="residue">Residue</string>
     <string name="estate_value">Estate value</string>
     <string name="inheritance_settings">Inheritance settings</string>
+    <string name="save_settings">Save settings</string>
     <string name="display_mode">Display mode</string>
     <string name="mode_simplified">Simplified</string>
     <string name="mode_full">Full (Student)</string>
@@ -454,6 +457,7 @@
     <string name="madhhab_shafi" translatable="false">Shafi\'i</string>
     <string name="madhhab_hanbali" translatable="false">Hanbali</string>
     <string name="omariyatayn">Omariyatayn</string>
+    <string name="omariyatayn_description">Abdullah ibn Abbas VS Jumhur (+Omar)</string>
     <string name="omariyatayn_omar">Jumhur (Omar)</string>
     <string name="omariyatayn_ibn_abbas">Abdullah ibn Abbas</string>
     <string name="amount">Amount</string>

@@ -614,7 +614,7 @@ class DiagramFragment : BaseFragment(R.layout.diagram_fragment) {
             if (heirShare != null) {
                 inheritanceView.visibility = VISIBLE
                 val percentage = String.format(Locale.getDefault(), "%.1f%%", (heirShare.finalPart.toDouble() / heirShare.finalBase.toDouble()) * 100)
-                val label = when (heirShare.label) {
+                var label = when (heirShare.label) {
                     "0" -> getString(R.string.mahjub)
                     "reste" -> getString(R.string.asabah)
                     "1/3 residue" -> if (Locale.getDefault().language == "fr") "1/3 du reste" else "1/3 " + getString(R.string.residue).lowercase()
@@ -628,6 +628,9 @@ class DiagramFragment : BaseFragment(R.layout.diagram_fragment) {
                             heirShare.label
                         }
                     }
+                }
+                if (heirShare.groupId != -1) {
+                    label += " " + getString(R.string.to_share)
                 }
                 inheritanceView.text = getString(R.string.inheritance_display, label, heirShare.finalPart, heirShare.finalBase, percentage)
             } else {
@@ -711,7 +714,7 @@ class DiagramFragment : BaseFragment(R.layout.diagram_fragment) {
             if (heirShare != null) {
                 inheritanceView.visibility = VISIBLE
                 val percentage = String.format(Locale.getDefault(), "%.1f%%", (heirShare.finalPart.toDouble() / heirShare.finalBase.toDouble()) * 100)
-                val label = when (heirShare.label) {
+                var label = when (heirShare.label) {
                     "0" -> getString(R.string.mahjub)
                     "reste" -> getString(R.string.asabah)
                     "1/3 residue" -> if (Locale.getDefault().language == "fr") "1/3 du reste" else "1/3 " + getString(R.string.residue).lowercase()
@@ -725,6 +728,9 @@ class DiagramFragment : BaseFragment(R.layout.diagram_fragment) {
                             heirShare.label
                         }
                     }
+                }
+                if (heirShare.groupId != -1) {
+                    label += " " + getString(R.string.to_share)
                 }
                 inheritanceView.text = getString(R.string.inheritance_display, label, heirShare.finalPart, heirShare.finalBase, percentage)
             } else {
