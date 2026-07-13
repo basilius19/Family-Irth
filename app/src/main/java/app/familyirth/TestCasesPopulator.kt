@@ -196,6 +196,37 @@ object TestCasesPopulator {
             TreeUtil.saveJson(gedcom, fullTreeId, false)
         }
 
+        // 4. Religion Test Cases
+        val relTreeId1 = 60000
+        if (Global.settings.getTree(relTreeId1) == null) {
+            val title = "Religion: Muslim deceased, Christian Wife, Muslim Son"
+            val gc = buildGedcom("Wife 1, Son 1")
+            gc.people.find { it.names[0].value.startsWith("Epouse") }?.addEventFact(EventFact().apply { tag = "RELI"; value = "Christianity" })
+            val tree = Settings.Tree(relTreeId1, title, gc.people.size, 1, "I1", null, null, 0, "test-cases/", null)
+            withContext(Dispatchers.Main) { Global.settings.addTree(tree) }
+            TreeUtil.saveJson(gc, relTreeId1, false)
+        }
+        val relTreeId2 = 60001
+        if (Global.settings.getTree(relTreeId2) == null) {
+            val title = "Religion: Christian deceased, Muslim Son"
+            val gc = buildGedcom("Son 1")
+            gc.getPerson("I1")?.addEventFact(EventFact().apply { tag = "RELI"; value = "Christianity" })
+            val tree = Settings.Tree(relTreeId2, title, gc.people.size, 1, "I1", null, null, 0, "test-cases/", null)
+            withContext(Dispatchers.Main) { Global.settings.addTree(tree) }
+            TreeUtil.saveJson(gc, relTreeId2, false)
+        }
+
+        val relTreeId3 = 60002
+        if (Global.settings.getTree(relTreeId3) == null) {
+            val title = "Religion: Christian deceased, Christian Son"
+            val gc = buildGedcom("Son 1")
+            gc.getPerson("I1")?.addEventFact(EventFact().apply { tag = "RELI"; value = "Christianity" })
+            gc.people.find { it.names[0].value.startsWith("Fils") }?.addEventFact(EventFact().apply { tag = "RELI"; value = "Christianity" })
+            val tree = Settings.Tree(relTreeId3, title, gc.people.size, 1, "I1", null, null, 0, "test-cases/", null)
+            withContext(Dispatchers.Main) { Global.settings.addTree(tree) }
+            TreeUtil.saveJson(gc, relTreeId3, false)
+        }
+
         withContext(Dispatchers.Main) {
             Global.settings.save()
         }

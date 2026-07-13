@@ -1,5 +1,6 @@
 package app.familygem.profile
 
+import android.graphics.Color
 import android.graphics.Typeface
 import android.text.Editable
 import android.text.InputType
@@ -60,6 +61,15 @@ class InheritanceFragment : BaseFragment() {
         } catch (_: Exception) {
             null
         } ?: return
+
+        if (result.deceasedNotMuslim) {
+            val tv = TextView(context)
+            tv.text = getString(R.string.deceased_not_muslim)
+            tv.setPadding(p, p, p, p)
+            tv.setTextColor(Color.RED)
+            layout.addView(tv)
+            return
+        }
 
         val simplified = Global.settings.inheritanceSimplified
         val aslStep = result.steps.find { it.type == InheritanceCalculator.StepType.ASL }
@@ -355,6 +365,7 @@ class InheritanceFragment : BaseFragment() {
             "mahjub_by_descendants" -> R.string.mahjub_by_descendants
             "mahjub_by_ascendants_descendants" -> R.string.mahjub_by_ascendants_descendants
             "mahjub_by_exclusion_rules" -> R.string.mahjub_by_exclusion_rules
+            "excluded_by_religion" -> R.string.excluded_by_religion
             "husband_with_children" -> R.string.husband_with_children
             "husband_no_children" -> R.string.husband_no_children
             "wife_with_children" -> R.string.wife_with_children

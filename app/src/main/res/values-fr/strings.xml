@@ -446,6 +446,8 @@
     <string name="mahjub_by_descendants">Exclu par les descendants</string>
     <string name="mahjub_by_ascendants_descendants">Exclu par les ascendants ou descendants</string>
     <string name="mahjub_by_exclusion_rules">Exclu par les règles de succession</string>
+    <string name="excluded_by_religion">Exclu en raison de la différence de religion</string>
+    <string name="deceased_not_muslim">Le défunt n\'est pas musulman, l\'héritage ne peut pas être calculé selon ces règles.</string>
     <string name="husband_with_children">1/4 car il y a des enfants</string>
     <string name="husband_no_children">1/2 car il n\'y a pas d\'enfants</string>
     <string name="wife_with_children">1/8 car il y a des enfants</string>
