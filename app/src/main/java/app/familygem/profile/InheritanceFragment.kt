@@ -71,6 +71,15 @@ class InheritanceFragment : BaseFragment() {
             return
         }
 
+        if (result.deceasedIsSlave) {
+            val tv = TextView(context)
+            tv.text = getString(R.string.deceased_is_slave)
+            tv.setPadding(p, p, p, p)
+            tv.setTextColor(Color.RED)
+            layout.addView(tv)
+            return
+        }
+
         val simplified = Global.settings.inheritanceSimplified
         val aslStep = result.steps.find { it.type == InheritanceCalculator.StepType.ASL }
         val finalBase = result.heirs.firstOrNull()?.finalBase ?: 1L
@@ -366,6 +375,7 @@ class InheritanceFragment : BaseFragment() {
             "mahjub_by_ascendants_descendants" -> R.string.mahjub_by_ascendants_descendants
             "mahjub_by_exclusion_rules" -> R.string.mahjub_by_exclusion_rules
             "excluded_by_religion" -> R.string.excluded_by_religion
+            "excluded_by_slavery" -> R.string.excluded_by_slavery
             "husband_with_children" -> R.string.husband_with_children
             "husband_no_children" -> R.string.husband_no_children
             "wife_with_children" -> R.string.wife_with_children

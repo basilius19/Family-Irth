@@ -75,7 +75,8 @@ class InheritanceCalculator(val gedcom: Gedcom) {
         var baseArradiyah: Long = -1,
         var baseArradiyahOriginal: Long = -1,
         var originalAsl: Long = -1,
-        var deceasedNotMuslim: Boolean = false
+        var deceasedNotMuslim: Boolean = false,
+        var deceasedIsSlave: Boolean = false
     )
 
     class HeirShare(
@@ -98,13 +99,21 @@ class InheritanceCalculator(val gedcom: Gedcom) {
             return CalculationResult(emptyList(), emptyList()).apply { deceasedNotMuslim = true }
         }
 
+        // Deceased freedom check
+        if (isSlave(deceased)) {
+            return CalculationResult(emptyList(), emptyList()).apply { deceasedIsSlave = true }
+        }
+
         val heirs = identifyAllHeirs(deceased)
 
-        // Heirs religion check
+        // Heirs status check
         heirs.forEach { h ->
             if (!isMuslim(h.person)) {
                 h.isMahjub = true
                 h.explanation = "excluded_by_religion"
+            } else if (isSlave(h.person)) {
+                h.isMahjub = true
+                h.explanation = "excluded_by_slavery"
             }
         }
 
@@ -410,7 +419,7 @@ class InheritanceCalculator(val gedcom: Gedcom) {
                         val isMale = getPersonSex(child) == "M"
                         val role = if (distance == 1) (if (isMale) HeirRole.SON else HeirRole.DAUGHTER) else HeirRole.SON_DESCENDANT
                         addHeir(child, role, distance)
-                        if (isMale && (U.isDead(child) || !isMuslim(child))) {
+                        if (isMale && (U.isDead(child) || !isMuslim(child) || isSlave(child))) {
                             collectDescendants(child, distance + 1)
                         }
                     }
@@ -419,7 +428,7 @@ class InheritanceCalculator(val gedcom: Gedcom) {
         }
         collectDescendants(deceased, 1)
 
-        val hasMaleDescendant = heirs.any { (it.role == HeirRole.SON || (it.role == HeirRole.SON_DESCENDANT && it.gender == "M")) && isMuslim(it.person) }
+        val hasMaleDescendant = heirs.any { (it.role == HeirRole.SON || (it.role == HeirRole.SON_DESCENDANT && it.gender == "M")) && isMuslim(it.person) && !isSlave(it.person) }
 
         // 3. Ascendants (wa in 'ala)
         val parentFamilies = getParentFamiliesRobust(deceased)
@@ -434,13 +443,13 @@ class InheritanceCalculator(val gedcom: Gedcom) {
                 if (f.id !in traversed) {
                     traversed.add(f.id)
                     val h = addHeir(f, HeirRole.PATERNAL_GRANDFATHER, distance)
-                    if (U.isDead(f) || !isMuslim(f)) {
+                    if (U.isDead(f) || !isMuslim(f) || isSlave(f)) {
                         collectPaternalAncestors(f, distance + 1)
                     }
                 }
             }
         }
-        if (livingFather == null || !isMuslim(livingFather.person)) {
+        if (livingFather == null || !isMuslim(livingFather.person) || isSlave(livingFather.person)) {
             fathers.forEach { collectPaternalAncestors(it, 1) }
         }
 
@@ -450,7 +459,7 @@ class InheritanceCalculator(val gedcom: Gedcom) {
                     if (m.id !in traversed) {
                         traversed.add(m.id)
                         val h = addHeir(m, HeirRole.GRANDMOTHER, distance, isPaternal = !maternal)
-                        if (U.isDead(m) || !isMuslim(m)) {
+                        if (U.isDead(m) || !isMuslim(m) || isSlave(m)) {
                             collectGrandmothers(m, distance + 1, maternal)
                         }
                     }
@@ -458,22 +467,22 @@ class InheritanceCalculator(val gedcom: Gedcom) {
                 getFamilyHusbands(fam).forEach { f ->
                     if (f.id !in traversed) {
                         traversed.add(f.id)
-                        if (!maternal && (U.isDead(f) || !isMuslim(f))) {
+                        if (!maternal && (U.isDead(f) || !isMuslim(f) || isSlave(f))) {
                             collectGrandmothers(f, distance + 1, maternal)
                         }
                     }
                 }
             }
         }
-        if (livingMother == null || !isMuslim(livingMother.person)) {
+        if (livingMother == null || !isMuslim(livingMother.person) || isSlave(livingMother.person)) {
             mothers.forEach { collectGrandmothers(it, distance = 1, maternal = true) }
         }
-        if ((livingMother == null || !isMuslim(livingMother.person)) && (livingFather == null || !isMuslim(livingFather.person))) {
+        if ((livingMother == null || !isMuslim(livingMother.person) || isSlave(livingMother.person)) && (livingFather == null || !isMuslim(livingFather.person) || isSlave(livingFather.person))) {
             fathers.forEach { collectGrandmothers(it, distance = 1, maternal = false) }
         }
 
         // 4. Collaterals
-        if ((livingFather == null || !isMuslim(livingFather.person)) && !hasMaleDescendant) {
+        if ((livingFather == null || !isMuslim(livingFather.person) || isSlave(livingFather.person)) && !hasMaleDescendant) {
             val siblings = mutableSetOf<Person>()
             (fathers + mothers).forEach { p ->
                 getSpouseFamiliesRobust(p).forEach { fam ->
@@ -501,7 +510,7 @@ class InheritanceCalculator(val gedcom: Gedcom) {
             }
 
             siblings.forEach { s ->
-                if ((U.isDead(s) || !isMuslim(s)) && s.id !in traversed) {
+                if ((U.isDead(s) || !isMuslim(s) || isSlave(s)) && s.id !in traversed) {
                     traversed.add(s.id)
                     val sParents = getParentFamiliesRobust(s).flatMap { getFamilySpouses(it) }
                     val isFull = fathers.any { it in sParents } && mothers.any { it in sParents }
@@ -514,7 +523,7 @@ class InheritanceCalculator(val gedcom: Gedcom) {
                                         traversed.add(child.id)
                                         if (getPersonSex(child) == "M") {
                                             val h = addHeir(child, HeirRole.BROTHER_DESCENDANT, dist, isFull = isFull)
-                                            if (U.isDead(child) || !isMuslim(child)) collectBroDesc(child, dist + 1)
+                                            if (U.isDead(child) || !isMuslim(child) || isSlave(child)) collectBroDesc(child, dist + 1)
                                         }
                                     }
                                 }
@@ -542,7 +551,7 @@ class InheritanceCalculator(val gedcom: Gedcom) {
                                     val isPaternal = afs.any { it in uParents }
                                     if (isPaternal) {
                                         val h = addHeir(u, HeirRole.PATERNAL_UNCLE, distance, isFull = isFull)
-                                        if (U.isDead(u) || !isMuslim(u)) {
+                                        if (U.isDead(u) || !isMuslim(u) || isSlave(u)) {
                                             fun collectUncleDesc(par: Person, d: Int) {
                                                 getSpouseFamiliesRobust(par).forEach { f2 ->
                                                     getFamilyChildren(f2).forEach { child ->
@@ -550,7 +559,7 @@ class InheritanceCalculator(val gedcom: Gedcom) {
                                                             traversed.add(child.id)
                                                             if (getPersonSex(child) == "M") {
                                                                 val hD = addHeir(child, HeirRole.PATERNAL_UNCLE_DESCENDANT, d, isFull = isFull)
-                                                                if (U.isDead(child) || !isMuslim(child)) collectUncleDesc(child, d + 1)
+                                                                if (U.isDead(child) || !isMuslim(child) || isSlave(child)) collectUncleDesc(child, d + 1)
                                                             }
                                                         }
                                                     }
@@ -1037,5 +1046,10 @@ class InheritanceCalculator(val gedcom: Gedcom) {
     private fun isMuslim(p: Person): Boolean {
         val rel = p.eventsFacts.find { it.tag == "RELI" }?.value
         return rel == null || rel.equals("Islam", ignoreCase = true)
+    }
+
+    private fun isSlave(p: Person): Boolean {
+        val freedom = p.eventsFacts.find { it.tag == "_FREE" }?.value
+        return freedom != null && freedom.equals("slave", ignoreCase = true)
     }
 }
