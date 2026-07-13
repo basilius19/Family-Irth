@@ -94,6 +94,7 @@ public class Settings {
             diagram.showInheritance = true;
             diagram.displayIconBar = true;
             diagram.interactiveIconBar = true;
+            diagram.showInheritanceBar = true;
         }
     }
 
@@ -184,6 +185,7 @@ public class Settings {
         public boolean displayIconBar;
         public boolean interactiveIconBar;
         public boolean showInheritance;
+        public boolean showInheritanceBar;
 
         // Default values
         DiagramSettings init() {
@@ -198,6 +200,7 @@ public class Settings {
             displayIconBar = true;
             interactiveIconBar = true;
             showInheritance = true;
+            showInheritanceBar = true;
             return this;
         }
     }

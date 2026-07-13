@@ -22,4 +22,10 @@
     <color name="source_citation">#B17000</color>
     <color name="repository">#49423B</color>
     <color name="repository_citation">#7C7369</color>
+    <color name="inheritance_bar_background">#20FFFFFF</color>
+    <color name="table_header">#333333</color>
+    <color name="table_group_1">#1A1A1A</color>
+    <color name="table_group_2">#222222</color>
+    <color name="table_group_3">#2A2A2A</color>
+    <color name="table_border">#444444</color>
 </resources>

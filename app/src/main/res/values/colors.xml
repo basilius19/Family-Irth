@@ -30,4 +30,10 @@
     <color name="source_citation">#FFEEAA</color>
     <color name="repository">#AA9988</color>
     <color name="repository_citation">#DDCCBB</color>
+    <color name="inheritance_bar_background">#10000000</color>
+    <color name="table_header">#E0E0E0</color>
+    <color name="table_group_1">#F9F9F9</color>
+    <color name="table_group_2">#F2F2F2</color>
+    <color name="table_group_3">#EBEBEB</color>
+    <color name="table_border">#CCCCCC</color>
 </resources>

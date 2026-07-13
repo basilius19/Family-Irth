@@ -191,6 +191,7 @@
     <string name="display_icon_bar">Display icon bar</string>
     <string name="interactive_icon_bar">Interactive icon bar</string>
     <string name="show_inheritance">Show inheritance</string>
+    <string name="show_inheritance_bar">Show inheritance bar</string>
     <string name="himariyya_case">Mushtarakah / Himariyya case</string>
     <string name="mousharaka_description">Hanafis + Hanbalis VS Jumhur (Malikis + Shafi\'is + \'Umar)</string>
     <string name="ibn_mubarak">Ibn Mubarak (Blessed grandson)</string>

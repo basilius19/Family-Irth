@@ -25,7 +25,15 @@ class InheritanceSettingsActivity : BaseActivity(R.string.inheritance_settings) 
 
         val showInheritance = binding.inheritanceSettingsShowInheritance
         showInheritance.isChecked = Global.settings.diagram.showInheritance
-        showInheritance.setOnCheckedChangeListener { _, _ ->
+        showInheritance.setOnCheckedChangeListener { _, isChecked ->
+            binding.inheritanceSettingsShowInheritanceBar.isEnabled = isChecked
+            maySave = true
+        }
+
+        val showInheritanceBar = binding.inheritanceSettingsShowInheritanceBar
+        showInheritanceBar.isChecked = Global.settings.diagram.showInheritanceBar
+        showInheritanceBar.isEnabled = showInheritance.isChecked
+        showInheritanceBar.setOnCheckedChangeListener { _, _ ->
             maySave = true
         }
 
@@ -122,6 +130,7 @@ class InheritanceSettingsActivity : BaseActivity(R.string.inheritance_settings) 
         if (maySave) {
             Global.settings.saveInheritanceSettings = binding.inheritanceSettingsSaveSettings.isChecked
             Global.settings.diagram.showInheritance = binding.inheritanceSettingsShowInheritance.isChecked
+            Global.settings.diagram.showInheritanceBar = binding.inheritanceSettingsShowInheritanceBar.isChecked
             Global.settings.diagram.displayIconBar = binding.inheritanceSettingsDisplayIconBar.isChecked
             Global.settings.diagram.interactiveIconBar = binding.inheritanceSettingsInteractiveIconBar.isChecked
             Global.settings.inheritanceSimplified = binding.inheritanceSettingsSimplified.isChecked

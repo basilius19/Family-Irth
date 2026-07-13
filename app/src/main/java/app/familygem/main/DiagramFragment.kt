@@ -617,10 +617,23 @@ class DiagramFragment : BaseFragment(R.layout.diagram_fragment) {
 
         fun updateInheritance() {
             val inheritanceView = findViewById<TextView>(R.id.card_inheritance)
+            val barContainer = findViewById<View>(R.id.inheritance_bar_container)
+            val barFill = findViewById<View>(R.id.inheritance_bar_fill)
+            val barEmpty = findViewById<View>(R.id.inheritance_bar_empty)
             val heirShare = inheritanceResult?.heirs?.find { it.person.id == person.id }
             if (heirShare != null) {
-                inheritanceView.visibility = VISIBLE
-                val percentage = String.format(Locale.getDefault(), "%.1f%%", (heirShare.finalPart.toDouble() / heirShare.finalBase.toDouble()) * 100)
+                inheritanceView?.visibility = VISIBLE
+                barContainer?.visibility = if (Global.settings.diagram.showInheritanceBar) VISIBLE else GONE
+                val ratio = (heirShare.finalPart.toDouble() / heirShare.finalBase.toDouble())
+                val percentage = String.format(Locale.getDefault(), "%.1f%%", ratio * 100)
+                
+                barFill?.let { fill ->
+                    barEmpty?.let { empty ->
+                        fill.layoutParams = (fill.layoutParams as LinearLayout.LayoutParams).apply { weight = ratio.toFloat() }
+                        empty.layoutParams = (empty.layoutParams as LinearLayout.LayoutParams).apply { weight = (1.0 - ratio).toFloat() }
+                    }
+                }
+                
                 var label = when (heirShare.label) {
                     "0" -> getString(R.string.mahjub)
                     "reste" -> getString(R.string.asabah)
@@ -639,9 +652,10 @@ class DiagramFragment : BaseFragment(R.layout.diagram_fragment) {
                 if (heirShare.groupId != -1) {
                     label += " " + getString(R.string.to_share)
                 }
-                inheritanceView.text = getString(R.string.inheritance_display, label, heirShare.finalPart, heirShare.finalBase, percentage)
+                inheritanceView?.text = getString(R.string.inheritance_display, label, heirShare.finalPart, heirShare.finalBase, percentage)
             } else {
-                inheritanceView.visibility = GONE
+                inheritanceView?.visibility = GONE
+                barContainer?.visibility = GONE
             }
         }
 
@@ -718,11 +732,24 @@ class DiagramFragment : BaseFragment(R.layout.diagram_fragment) {
         }
 
         fun updateInheritance() {
-            val inheritanceView = findViewById<TextView>(R.id.card_inheritance) ?: return
+            val inheritanceView = findViewById<TextView>(R.id.card_inheritance)
+            val barContainer = findViewById<View>(R.id.inheritance_bar_container)
+            val barFill = findViewById<View>(R.id.inheritance_bar_fill)
+            val barEmpty = findViewById<View>(R.id.inheritance_bar_empty)
             val heirShare = inheritanceResult?.heirs?.find { it.person.id == person.id }
             if (heirShare != null) {
-                inheritanceView.visibility = VISIBLE
-                val percentage = String.format(Locale.getDefault(), "%.1f%%", (heirShare.finalPart.toDouble() / heirShare.finalBase.toDouble()) * 100)
+                inheritanceView?.visibility = VISIBLE
+                barContainer?.visibility = if (Global.settings.diagram.showInheritanceBar) VISIBLE else GONE
+                val ratio = (heirShare.finalPart.toDouble() / heirShare.finalBase.toDouble())
+                val percentage = String.format(Locale.getDefault(), "%.1f%%", ratio * 100)
+
+                barFill?.let { fill ->
+                    barEmpty?.let { empty ->
+                        fill.layoutParams = (fill.layoutParams as LinearLayout.LayoutParams).apply { weight = ratio.toFloat() }
+                        empty.layoutParams = (empty.layoutParams as LinearLayout.LayoutParams).apply { weight = (1.0 - ratio).toFloat() }
+                    }
+                }
+
                 var label = when (heirShare.label) {
                     "0" -> getString(R.string.mahjub)
                     "reste" -> getString(R.string.asabah)
@@ -741,9 +768,10 @@ class DiagramFragment : BaseFragment(R.layout.diagram_fragment) {
                 if (heirShare.groupId != -1) {
                     label += " " + getString(R.string.to_share)
                 }
-                inheritanceView.text = getString(R.string.inheritance_display, label, heirShare.finalPart, heirShare.finalBase, percentage)
+                inheritanceView?.text = getString(R.string.inheritance_display, label, heirShare.finalPart, heirShare.finalBase, percentage)
             } else {
-                inheritanceView.visibility = GONE
+                inheritanceView?.visibility = GONE
+                barContainer?.visibility = GONE
             }
         }
 

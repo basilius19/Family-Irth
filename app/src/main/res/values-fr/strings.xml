@@ -477,6 +477,7 @@
     <string name="display_icon_bar">Affichage de la barre</string>
     <string name="interactive_icon_bar">Interactivité de la barre</string>
     <string name="show_inheritance">Afficher l\'héritage</string>
+    <string name="show_inheritance_bar">Afficher la barre de pourcentage</string>
     <string name="ibn_mubarak">Ibn Mubarak (Petit-fils béni)</string>
     <string name="akh_mubarak">Akh Mubarak (Frère béni)</string>
     <string name="himariyya_case">Cas de la Musharraka / Himariyya</string>

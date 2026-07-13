@@ -14,4 +14,30 @@
         android:paddingTop="3dp"
         android:paddingRight="5dp"
         android:paddingBottom="3dp" />
+
+    <LinearLayout
+        android:id="@+id/inheritance_bar_container"
+        android:layout_width="4dp"
+        android:layout_height="0dp"
+        android:layout_alignTop="@id/minicard_text"
+        android:layout_alignBottom="@id/minicard_text"
+        android:layout_toEndOf="@id/minicard_text"
+        android:background="@color/inheritance_bar_background"
+        android:orientation="vertical"
+        android:visibility="gone"
+        android:weightSum="1">
+
+        <View
+            android:id="@+id/inheritance_bar_empty"
+            android:layout_width="match_parent"
+            android:layout_height="0dp"
+            android:layout_weight="1" />
+
+        <View
+            android:id="@+id/inheritance_bar_fill"
+            android:layout_width="match_parent"
+            android:layout_height="0dp"
+            android:layout_weight="0"
+            android:background="@color/primary" />
+    </LinearLayout>
 </RelativeLayout>

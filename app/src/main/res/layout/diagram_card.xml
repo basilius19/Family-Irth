@@ -34,6 +34,7 @@
         android:padding="2dp"
         android:visibility="gone"
         tools:visibility="visible"
+        android:background="@drawable/interactive_bar_background"
         app:layout_constraintTop_toTopOf="parent"
         app:layout_constraintBottom_toBottomOf="parent"
         app:layout_constraintStart_toStartOf="parent">
@@ -43,35 +44,40 @@
             android:layout_width="26dp"
             android:layout_height="26dp"
             android:padding="2dp"
-            app:srcCompat="@drawable/menu_persona" />
+            app:srcCompat="@drawable/menu_persona"
+            app:tint="@color/text" />
 
         <ImageView
             android:id="@+id/icon_sex"
             android:layout_width="26dp"
             android:layout_height="26dp"
             android:padding="2dp"
-            app:srcCompat="@drawable/ic_sex_herma" />
+            app:srcCompat="@drawable/ic_sex_herma"
+            app:tint="@color/text" />
 
         <ImageView
             android:id="@+id/icon_religion"
             android:layout_width="26dp"
             android:layout_height="26dp"
             android:padding="2dp"
-            app:srcCompat="@drawable/ic_religion_islam" />
+            app:srcCompat="@drawable/ic_religion_islam"
+            app:tint="@color/text" />
 
         <ImageView
             android:id="@+id/icon_liberty"
             android:layout_width="26dp"
             android:layout_height="26dp"
             android:padding="2dp"
-            app:srcCompat="@drawable/ic_freedom_free" />
+            app:srcCompat="@drawable/ic_freedom_free"
+            app:tint="@color/text" />
 
         <ImageView
             android:id="@+id/icon_pregnancy"
             android:layout_width="26dp"
             android:layout_height="26dp"
             android:padding="2dp"
-            app:srcCompat="@drawable/ic_pregnant" />
+            app:srcCompat="@drawable/ic_pregnant"
+            app:tint="@color/text" />
     </LinearLayout>
 
     <LinearLayout
@@ -86,7 +92,7 @@
         android:paddingRight="6dp"
         android:paddingBottom="6dp"
         app:layout_constraintBottom_toBottomOf="parent"
-        app:layout_constraintEnd_toEndOf="parent"
+        app:layout_constraintEnd_toStartOf="@+id/inheritance_bar_container"
         app:layout_constraintStart_toEndOf="@+id/card_icon_bar"
         app:layout_constraintTop_toTopOf="parent">
 
@@ -137,6 +143,33 @@
             android:visibility="gone"
             tools:text="1/8 (12.5%)"
             tools:visibility="visible" />
+    </LinearLayout>
+
+    <LinearLayout
+        android:id="@+id/inheritance_bar_container"
+        android:layout_width="6dp"
+        android:layout_height="0dp"
+        android:orientation="vertical"
+        android:weightSum="1"
+        android:background="@color/inheritance_bar_background"
+        android:visibility="gone"
+        tools:visibility="visible"
+        app:layout_constraintTop_toTopOf="parent"
+        app:layout_constraintBottom_toBottomOf="parent"
+        app:layout_constraintEnd_toEndOf="parent">
+
+        <View
+            android:id="@+id/inheritance_bar_empty"
+            android:layout_width="match_parent"
+            android:layout_height="0dp"
+            android:layout_weight="0.75" />
+
+        <View
+            android:id="@+id/inheritance_bar_fill"
+            android:layout_width="match_parent"
+            android:layout_height="0dp"
+            android:layout_weight="0.25"
+            android:background="@color/primary" />
     </LinearLayout>
 
     <ImageView

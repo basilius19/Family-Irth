@@ -17,7 +17,7 @@ import android.widget.LinearLayout
 import android.widget.TableLayout
 import android.widget.TableRow
 import android.widget.TextView
-import androidx.core.graphics.toColorInt
+import androidx.core.content.ContextCompat
 import app.familygem.Global
 import app.familygem.R
 import app.familygem.U
@@ -88,7 +88,7 @@ class InheritanceFragment : BaseFragment() {
 
         // Header Row
         val headerRow = TableRow(context)
-        headerRow.setBackgroundColor("#E0E0E0".toColorInt())
+        headerRow.setBackgroundColor(ContextCompat.getColor(context, R.color.table_header))
         
         addTextToRow(headerRow, getString(R.string.heir), true)
         
@@ -207,8 +207,12 @@ class InheritanceFragment : BaseFragment() {
 
             // Group visual colors
             if (heirShare.groupId != -1) {
-                val groupColors = arrayOf("#F9F9F9", "#F2F2F2", "#EBEBEB")
-                row.setBackgroundColor(groupColors[heirShare.groupId % groupColors.size].toColorInt())
+                val groupColors = intArrayOf(
+                    ContextCompat.getColor(context, R.color.table_group_1),
+                    ContextCompat.getColor(context, R.color.table_group_2),
+                    ContextCompat.getColor(context, R.color.table_group_3)
+                )
+                row.setBackgroundColor(groupColors[heirShare.groupId % groupColors.size])
             }
             
             // Name & Role - Merged
