@@ -779,6 +779,23 @@ class InheritanceCalculator(val gedcom: Gedcom) {
         val spouses = heirs.filter { !it.isMahjub && (it.role == HeirRole.HUSBAND || it.role == HeirRole.WIFE) }
         val others = heirs.filter { !it.isMahjub && it.share.numerator > 0 && it.role != HeirRole.HUSBAND && it.role != HeirRole.WIFE }
 
+        if (Global.settings.inheritanceRadd == "uthman") {
+            val allRaddHeirs = heirs.filter { !it.isMahjub && it.share.numerator > 0 }
+            if (allRaddHeirs.isEmpty()) return CalculationStep(StepType.RADD, 1, emptyMap())
+            
+            val common = allRaddHeirs.fold(1L) { acc, h -> Fraction.lcm(acc, h.share.denominator) }
+            val newBase = allRaddHeirs.sumOf { it.share.numerator * (common / it.share.denominator) }
+            if (newBase == 0L) return CalculationStep(StepType.RADD, 1, emptyMap())
+            
+            return CalculationStep(
+                StepType.RADD,
+                newBase,
+                allRaddHeirs.associateBy({ it.person }, {
+                    it.share.numerator * (common / it.share.denominator)
+                })
+            )
+        }
+
         if (spouses.isEmpty()) {
             if (others.isEmpty()) return CalculationStep(StepType.RADD, 1, emptyMap())
             val common = others.fold(1L) { acc, h -> Fraction.lcm(acc, h.share.denominator) }

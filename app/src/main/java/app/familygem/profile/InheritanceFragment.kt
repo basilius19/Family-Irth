@@ -162,6 +162,7 @@ class InheritanceFragment : BaseFragment() {
                 var label = when (heirShare.label) {
                     "0" -> getString(R.string.mahjub)
                     "reste" -> getString(R.string.asabah)
+                    "Fardan wa raddan" -> getString(R.string.fardan_wa_raddan)
                     "1/3 residue" -> if (Locale.getDefault().language == "fr") "1/3 du reste" else "1/3 " + getString(R.string.residue).lowercase()
                     "ibn_mubarak" -> getString(R.string.ibn_mubarak)
                     "akh_mubarak" -> getString(R.string.akh_mubarak)

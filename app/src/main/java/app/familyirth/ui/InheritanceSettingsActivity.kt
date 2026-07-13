@@ -67,6 +67,12 @@ class InheritanceSettingsActivity : BaseActivity(R.string.inheritance_settings) 
             maySave = true
         }
 
+        val radd = binding.inheritanceSettingsRadd
+        radd.isChecked = Global.settings.inheritanceRadd == "joumhour"
+        radd.setOnCheckedChangeListener { _, _ ->
+            maySave = true
+        }
+
         val group = binding.inheritanceSettingsMadhhabGroup
         val currentMadhhab = Global.settings.inheritanceMadhhab
         val currentId = when (currentMadhhab) {
@@ -105,6 +111,7 @@ class InheritanceSettingsActivity : BaseActivity(R.string.inheritance_settings) 
                     binding.inheritanceSettingsHimariyya.isChecked = true
                     binding.inheritanceSettingsOmariyatayn.isChecked = true
                     binding.inheritanceSettingsAwl.isChecked = true
+                    binding.inheritanceSettingsRadd.isChecked = true
                 }
             }
         }
@@ -121,7 +128,8 @@ class InheritanceSettingsActivity : BaseActivity(R.string.inheritance_settings) 
             Global.settings.inheritanceHimariyya = binding.inheritanceSettingsHimariyya.isChecked
             Global.settings.inheritanceOmariyatayn = if (binding.inheritanceSettingsOmariyatayn.isChecked) "joumhour" else "ibn_abbas"
             Global.settings.inheritanceAwl = if (binding.inheritanceSettingsAwl.isChecked) "joumhour" else "ibn_abbas"
-            
+            Global.settings.inheritanceRadd = if (binding.inheritanceSettingsRadd.isChecked) "joumhour" else "uthman"
+
             val selectedId = binding.inheritanceSettingsMadhhabGroup.checkedRadioButtonId
             Global.settings.inheritanceMadhhab = when (selectedId) {
                 R.id.madhhab_joumhour -> "joumhour"

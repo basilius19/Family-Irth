@@ -473,6 +473,9 @@
     <string name="akh_mubarak">Akh Mubarak (Frère béni)</string>
     <string name="himariyya_case">Cas de la Musharraka / Himariyya</string>
     <string name="mousharaka_description">Hanafites + Hanbalites VS Joumhour (Malikites + Chaféites + ʿUmar)</string>
+    <string name="uthman_ibn_affan">Othman ibn Affan</string>
+    <string name="radd_description">Othman ibn Affan VS Joumhour</string>
+    <string name="fardan_wa_raddan">Fardan wa raddan</string>
     <string name="mushtarakah">Musharraka</string>
     <string name="inheritance_display">%1$s\n%2$d/%3$d\n%4$s</string>
     <string name="to_share">à partager</string>

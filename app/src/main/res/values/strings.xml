@@ -463,6 +463,9 @@
     <string name="amount">Amount</string>
     <string name="awl">Awl</string>
     <string name="awl_description">Abdullah ibn Abbas VS Jumhur</string>
+    <string name="radd_description">Uthman ibn Affan VS Jumhur</string>
+    <string name="uthman_ibn_affan">Uthman ibn Affan</string>
+    <string name="fardan_wa_raddan">Fardan wa raddan</string>
     <string name="radd">Radd</string>
     <string name="asabah">Asabah</string>
     <string name="tashih">Tashih</string>
