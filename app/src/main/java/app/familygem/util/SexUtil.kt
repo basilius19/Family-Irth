@@ -16,6 +16,10 @@ class SexUtil(private var sexFact: EventFact? = null) {
         return value == "F"
     }
 
+    fun isHermaphrodite(): Boolean {
+        return value == "H"
+    }
+
     /** Sex value is either "M", "F" or something other than "U". */
     fun isDefined(): Boolean {
         return value == "M" || value == "F" || value != null && value != "U"

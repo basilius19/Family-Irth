@@ -151,7 +151,8 @@ object TestCasesPopulator {
             "Mother 1, GrandFather 1, FullSister 1, PaternalBrother 1, PaternalSister 1",
             "Husband 1, Daughter 1, GrandDaughter 1, GrandFather 1, FullBrother 1",
             "Husband 1, Mother 1, GrandFather 1, FullSister 1",
-            "Husband 1, Mother 1, FullSister 2"
+            "Husband 1, Mother 1, FullSister 2",
+            "Husband 1, Mother 1, FullSister 1, MaternalSister 2"
         )
 
         basicsCases.forEachIndexed { index, heirsDesc ->

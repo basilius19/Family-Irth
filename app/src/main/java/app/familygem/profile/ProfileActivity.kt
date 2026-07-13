@@ -324,12 +324,12 @@ class ProfileActivity : AppCompatActivity() {
                     }
                     21 -> { // Create sex
                         val sexNames =
-                            arrayOf(getString(R.string.male), getString(R.string.female), getString(R.string.unknown))
+                            arrayOf(getString(R.string.male), getString(R.string.female), getString(R.string.unknown), getString(R.string.hermaphrodite))
                         AlertDialog.Builder(this)
                             .setSingleChoiceItems(sexNames, -1) { dialog: DialogInterface, i: Int ->
                                 val gender = EventFact()
                                 gender.tag = "SEX"
-                                val sexValues = arrayOf("M", "F", "U")
+                                val sexValues = arrayOf("M", "F", "U", "H")
                                 gender.value = sexValues[i]
                                 person?.addEventFact(gender)
                                 dialog.dismiss()

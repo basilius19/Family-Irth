@@ -43,6 +43,7 @@
     <string name="other">Autre</string>
     <string name="burial">Enterrement</string>
     <string name="death">Mort</string>
+    <string name="living">Vivant</string>
     <string name="occupation">Profession</string>
     <string name="residence">Domicile</string>
     <string name="christening">Baptême</string>
@@ -201,7 +202,7 @@
     <string name="saved">Enregistré.</string>
     <string name="death_place">Lieu de décès</string>
     <string name="death_date">Date de décès</string>
-    <string name="dead">Décédé(e)</string>
+    <string name="dead">Mort</string>
     <string name="birth_place">Lieu de naissance</string>
     <string name="birth_date">Date de naissance</string>
     <string name="unknown">Inconnu</string>
@@ -410,6 +411,9 @@
     <string name="awl">Awl</string>
     <string name="awl_description">Abdullah ibn Abbas VS Joumhour</string>
     <string name="radd">Radd</string>
+    <string name="azawjiyah">Azawjiyah</string>
+    <string name="arradiyah">Arradiyah</string>
+    <string name="aljami3a">Al-Jami\'a</string>
     <string name="tashih">Tashih</string>
     <string name="ratio_2_1">2 parts pour l\'homme, 1 part pour la femme</string>
     <string name="base_share">Base (Asl al-Mas\'alah) : %d</string>
@@ -464,8 +468,8 @@
     <string name="free">Libre</string>
     <string name="slave">Esclave</string>
     <string name="pregnant">Enceinte</string>
-    <string name="disappeared">Disparue</string>
-    <string name="hermaphrodite">Hermaphrodite</string>
+    <string name="disappeared">Disparu</string>
+    <string name="hermaphrodite">Herma</string>
     <string name="display_icon_bar">Affichage de la barre</string>
     <string name="interactive_icon_bar">Interactivité de la barre</string>
     <string name="show_inheritance">Afficher l\'héritage</string>

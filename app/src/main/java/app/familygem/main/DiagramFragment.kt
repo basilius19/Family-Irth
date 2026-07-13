@@ -463,6 +463,8 @@ class DiagramFragment : BaseFragment(R.layout.diagram_fragment) {
             val sex = person.sex
             if (sex.isMale()) border.setBackgroundResource(R.drawable.person_border_male)
             else if (sex.isFemale()) border.setBackgroundResource(R.drawable.person_border_female)
+            else if (sex.isHermaphrodite()) border.setBackgroundResource(R.drawable.person_border_herma)
+            else border.setBackgroundResource(R.drawable.person_border_undefined)
             background = findViewById(R.id.card_background)
             if (person.id == Global.indi) {
                 background.setBackgroundResource(R.drawable.person_background_selected)
@@ -490,14 +492,18 @@ class DiagramFragment : BaseFragment(R.layout.diagram_fragment) {
                 val iconLife = findViewById<ImageView>(R.id.icon_life)
                 val iconReligion = findViewById<ImageView>(R.id.icon_religion)
                 val iconLiberty = findViewById<ImageView>(R.id.icon_liberty)
-                val iconMissing = findViewById<ImageView>(R.id.icon_missing)
-                val iconHermaphrodite = findViewById<ImageView>(R.id.icon_hermaphrodite)
+                val iconSex = findViewById<ImageView>(R.id.icon_sex)
                 val iconPregnancy = findViewById<ImageView>(R.id.icon_pregnancy)
 
                 fun updateIcons() {
                     // Life
                     val isDead = U.isDead(person)
-                    iconLife.setImageResource(if (isDead) R.drawable.defunto else R.drawable.menu_persona)
+                    val isDisa = person.eventsFacts.any { it.tag == "_DISA" && it.value == "Y" }
+                    iconLife.setImageResource(when {
+                        isDead -> R.drawable.defunto
+                        isDisa -> R.drawable.ic_disappeared
+                        else -> R.drawable.menu_persona
+                    })
                     findViewById<View>(R.id.card_mourn).visibility = if (isDead) VISIBLE else GONE
                     // Religion
                     val religionFact = person.eventsFacts.find { it.tag == "RELI" }?.value
@@ -510,14 +516,15 @@ class DiagramFragment : BaseFragment(R.layout.diagram_fragment) {
                     // Liberty
                     val freedomFact = person.eventsFacts.find { it.tag == "_FREE" }?.value
                     iconLiberty.setImageResource(if ("slave".equals(freedomFact, true)) R.drawable.ic_freedom_slave else R.drawable.ic_freedom_free)
-                    // Missing
-                    val isDisa = person.eventsFacts.any { it.tag == "_DISA" && it.value == "Y" }
-                    iconMissing.visibility = VISIBLE
-                    iconMissing.alpha = if (isDisa) 1f else 0.3f
-                    // Hermaphrodite
-                    val isHerm = person.eventsFacts.any { it.tag == "_HERM" && it.value == "Y" }
-                    iconHermaphrodite.visibility = VISIBLE
-                    iconHermaphrodite.alpha = if (isHerm) 1f else 0.3f
+                    // Sex
+                    val sex = person.sex
+                    iconSex.setImageResource(when {
+                        sex.isMale() -> R.drawable.ic_sex_male
+                        sex.isFemale() -> R.drawable.ic_sex_female
+                        sex.isHermaphrodite() -> R.drawable.ic_sex_herma
+                        else -> R.drawable.ic_sex_unknown
+                    })
+                    iconSex.visibility = VISIBLE
                     // Pregnancy
                     val isPreg = person.eventsFacts.any { it.tag == "_PREG" && it.value == "Y" }
                     val canBePreg = person.sex.isFemale()
@@ -528,11 +535,22 @@ class DiagramFragment : BaseFragment(R.layout.diagram_fragment) {
 
                 if (Global.settings.diagram.interactiveIconBar) {
                     iconLife.setOnClickListener {
-                        if (U.isDead(person)) person.eventsFacts.removeAll { it.tag == "DEAT" }
-                        else {
+                        val isDead = U.isDead(person)
+                        val isDisa = person.eventsFacts.any { it.tag == "_DISA" && it.value == "Y" }
+
+                        // Cycle: Living -> Dead -> Disappeared -> Living
+                        if (!isDead && !isDisa) { // Living -> Dead
                             val death = EventFact()
                             death.tag = "DEAT"
                             person.addEventFact(death)
+                        } else if (isDead) { // Dead -> Disappeared
+                            person.eventsFacts.removeAll { it.tag == "DEAT" || it.tag == "BURI" }
+                            val disa = EventFact()
+                            disa.tag = "_DISA"
+                            disa.value = "Y"
+                            person.addEventFact(disa)
+                        } else { // Disappeared -> Living
+                            person.eventsFacts.removeAll { it.tag == "_DISA" }
                         }
                         TreeUtil.save(true, person)
                         updateIcons()
@@ -556,19 +574,20 @@ class DiagramFragment : BaseFragment(R.layout.diagram_fragment) {
                         updateIcons()
                         refreshInheritance()
                     }
-                    iconMissing.setOnClickListener {
-                        val isDisa = person.eventsFacts.any { it.tag == "_DISA" && it.value == "Y" }
-                        PersonUtil.saveFact(person, "_DISA", if (isDisa) null else "Y")
+                    iconSex.setOnClickListener {
+                        val currentSex = person.sex
+                        val nextSexValue = when {
+                            currentSex.isMale() -> "F"
+                            currentSex.isFemale() -> "U"
+                            currentSex.isUndefined() -> "H"
+                            currentSex.isHermaphrodite() -> "M"
+                            else -> "M"
+                        }
+                        PersonUtil.saveFact(person, "SEX", nextSexValue)
+                        PersonUtil.saveFact(person, "_HERM", null) // Cleanup legacy if exists
+                        FamilyUtil.updateSpouseRoles(person)
                         TreeUtil.save(true, person)
-                        updateIcons()
-                        refreshInheritance()
-                    }
-                    iconHermaphrodite.setOnClickListener {
-                        val isHerm = person.eventsFacts.any { it.tag == "_HERM" && it.value == "Y" }
-                        PersonUtil.saveFact(person, "_HERM", if (isHerm) null else "Y")
-                        TreeUtil.save(true, person)
-                        updateIcons()
-                        refreshInheritance()
+                        refreshAll() // Need to refresh to update borders and pregnancy icon visibility
                     }
                     iconPregnancy.setOnClickListener {
                         if (person.sex.isFemale()) {
@@ -686,6 +705,8 @@ class DiagramFragment : BaseFragment(R.layout.diagram_fragment) {
             val sex = person.sex
             if (sex.isMale()) miniCardText.setBackgroundResource(R.drawable.person_border_male)
             else if (sex.isFemale()) miniCardText.setBackgroundResource(R.drawable.person_border_female)
+            else if (sex.isHermaphrodite()) miniCardText.setBackgroundResource(R.drawable.person_border_herma)
+            else miniCardText.setBackgroundResource(R.drawable.person_border_undefined)
             if (person.id == Global.indi) {
                 layout.setBackgroundResource(R.drawable.person_background_selected)
             } else if (personNode.acquired) {

@@ -166,6 +166,7 @@ class PersonsFragment : BaseFragment() {
             val sex = person.sex
             val border = if (sex.isMale()) R.drawable.person_border_male
             else if (sex.isFemale()) R.drawable.person_border_female
+            else if (sex.isHermaphrodite()) R.drawable.person_border_herma
             else R.drawable.person_border_undefined
             personView.findViewById<View>(R.id.person_border).setBackgroundResource(border)
 

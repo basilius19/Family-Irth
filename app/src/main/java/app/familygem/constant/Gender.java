@@ -10,6 +10,7 @@ public enum Gender {
     MALE, // SEX M
     FEMALE, // SEX F
     UNKNOWN, // SEX U
+    HERMAPHRODITE, // SEX H
     OTHER; // Some other value
 
     /**
@@ -28,6 +29,8 @@ public enum Gender {
                             return FEMALE;
                         case "U":
                             return UNKNOWN;
+                        case "H":
+                            return HERMAPHRODITE;
                         default:
                             return OTHER;
                     }
@@ -43,6 +46,10 @@ public enum Gender {
 
     public static boolean isFemale(Person person) {
         return getGender(person) == FEMALE;
+    }
+
+    public static boolean isHermaphrodite(Person person) {
+        return getGender(person) == HERMAPHRODITE;
     }
 
     public static boolean isDefined(Person person) {

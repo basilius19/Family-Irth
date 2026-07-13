@@ -37,6 +37,8 @@ class PersonFragment : Fragment(R.layout.merge_person_fragment) {
         val sex = person.sex
         if (sex.isMale()) binding.mergeBorder.setBackgroundResource(R.drawable.person_border_male)
         else if (sex.isFemale()) binding.mergeBorder.setBackgroundResource(R.drawable.person_border_female)
+        else if (sex.isHermaphrodite()) binding.mergeBorder.setBackgroundResource(R.drawable.person_border_herma)
+        else binding.mergeBorder.setBackgroundResource(R.drawable.person_border_undefined)
         // Image
         val gedcom: Gedcom = if (position) model.secondGedcom else model.firstGedcom
         val treeId: Int = if (position) model.secondNum.value!! else model.firstNum

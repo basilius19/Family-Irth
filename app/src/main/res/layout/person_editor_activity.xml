@@ -70,6 +70,13 @@
             android:layout_height="wrap_content"
             android:layout_weight="1"
             android:text="@string/unknown" />
+
+        <RadioButton
+            android:id="@+id/editor_sex4"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:text="@string/hermaphrodite" />
     </RadioGroup>
 
     <com.google.android.material.textfield.TextInputLayout
@@ -126,15 +133,34 @@
             android:layout_height="wrap_content" />
     </com.google.android.material.textfield.TextInputLayout>
 
-    <androidx.appcompat.widget.SwitchCompat
-        android:id="@+id/editor_dead"
+    <RadioGroup
+        android:id="@+id/editor_statusGroup"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
         android:layout_marginTop="16dp"
-        android:text="@string/dead"
+        android:orientation="horizontal"
         app:layout_constraintEnd_toEndOf="parent"
         app:layout_constraintStart_toStartOf="parent"
-        app:layout_constraintTop_toBottomOf="@+id/editor_birthPlaceLabel" />
+        app:layout_constraintTop_toBottomOf="@+id/editor_birthPlaceLabel">
+
+        <RadioButton
+            android:id="@+id/editor_status_living"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="@string/living" />
+
+        <RadioButton
+            android:id="@+id/editor_status_dead"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="@string/dead" />
+
+        <RadioButton
+            android:id="@+id/editor_status_disappeared"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="@string/disappeared" />
+    </RadioGroup>
 
     <androidx.constraintlayout.widget.ConstraintLayout
         android:id="@+id/editor_death"
@@ -143,7 +169,7 @@
         android:layout_marginTop="8dp"
         app:layout_constraintEnd_toEndOf="parent"
         app:layout_constraintStart_toStartOf="parent"
-        app:layout_constraintTop_toBottomOf="@+id/editor_dead">
+        app:layout_constraintTop_toBottomOf="@+id/editor_statusGroup">
 
         <com.google.android.material.textfield.TextInputLayout
             android:id="@+id/editor_deathDateLabel"
@@ -241,37 +267,6 @@
             android:text="@string/other" />
     </RadioGroup>
 
-    <TextView
-        android:id="@+id/editor_freedomLabel"
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
-        android:layout_marginTop="16dp"
-        android:text="@string/freedom"
-        app:layout_constraintStart_toStartOf="parent"
-        app:layout_constraintTop_toBottomOf="@+id/editor_religionGroup" />
-
-    <RadioGroup
-        android:id="@+id/editor_freedomGroup"
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
-        android:orientation="horizontal"
-        app:layout_constraintEnd_toEndOf="parent"
-        app:layout_constraintStart_toStartOf="parent"
-        app:layout_constraintTop_toBottomOf="@+id/editor_freedomLabel">
-
-        <RadioButton
-            android:id="@+id/editor_freedom_free"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:text="@string/free" />
-
-        <RadioButton
-            android:id="@+id/editor_freedom_slave"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:text="@string/slave" />
-    </RadioGroup>
-
     <LinearLayout
         android:id="@+id/editor_switches"
         android:layout_width="match_parent"
@@ -279,7 +274,14 @@
         android:layout_marginTop="16dp"
         android:gravity="center"
         android:orientation="horizontal"
-        app:layout_constraintTop_toBottomOf="@+id/editor_freedomGroup">
+        app:layout_constraintTop_toBottomOf="@+id/editor_religionGroup">
+
+        <androidx.appcompat.widget.SwitchCompat
+            android:id="@+id/editor_slave"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginEnd="8dp"
+            android:text="@string/slave" />
 
         <androidx.appcompat.widget.SwitchCompat
             android:id="@+id/editor_pregnant"
@@ -287,19 +289,6 @@
             android:layout_height="wrap_content"
             android:layout_marginEnd="8dp"
             android:text="@string/pregnant" />
-
-        <androidx.appcompat.widget.SwitchCompat
-            android:id="@+id/editor_disappeared"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:layout_marginEnd="8dp"
-            android:text="@string/disappeared" />
-
-        <androidx.appcompat.widget.SwitchCompat
-            android:id="@+id/editor_hermaphrodite"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:text="@string/hermaphrodite" />
     </LinearLayout>
 
     <LinearLayout

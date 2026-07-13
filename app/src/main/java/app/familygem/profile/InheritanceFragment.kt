@@ -3,7 +3,10 @@ package app.familygem.profile
 import android.graphics.Typeface
 import android.text.Editable
 import android.text.InputType
+import android.text.SpannableString
+import android.text.Spanned
 import android.text.TextWatcher
+import android.text.style.StrikethroughSpan
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
@@ -59,6 +62,10 @@ class InheritanceFragment : BaseFragment() {
         } ?: return
 
         val simplified = Global.settings.inheritanceSimplified
+        val aslStep = result.steps.find { it.type == InheritanceCalculator.StepType.ASL }
+        val finalBase = result.heirs.firstOrNull()?.finalBase ?: 1L
+        val masalahBaseForTashih = aslStep?.base ?: 1L
+        val hasGroups = result.heirs.any { it.groupId != -1 }
 
         // Header Row
         val headerRow = TableRow(context)
@@ -70,13 +77,66 @@ class InheritanceFragment : BaseFragment() {
             addTextToRow(headerRow, getString(R.string.share), true)
             
             // Column 3: Al Masalah
+            val aslStep = result.steps.find { it.type == InheritanceCalculator.StepType.ASL }
             val tashihStep = result.steps.find { it.type == InheritanceCalculator.StepType.TASHIH }
-            val masalahBase = tashihStep?.originalBase ?: result.steps.lastOrNull { it.type != InheritanceCalculator.StepType.TASHIH }?.base ?: 1L
-            addTextToRow(headerRow, "${getString(R.string.masalah)}\n($masalahBase)", true)
             
-            // Column 4: Tashih
-            val finalBase = result.heirs.firstOrNull()?.finalBase ?: 1L
-            addTextToRow(headerRow, "${getString(R.string.tashih)}\n($finalBase)", true)
+            val masalahBase = if (result.originalAsl > 0) result.originalAsl else (tashihStep?.originalBase ?: aslStep?.base ?: 1L)
+            val isRadd = result.steps.any { it.type == InheritanceCalculator.StepType.RADD }
+
+            val masalahHeaderText = if (result.baseAzawjiyah > 0) {
+                "${getString(R.string.masalah)}\n$masalahBase + ${getString(R.string.radd)}"
+            } else if (isRadd) {
+                "${getString(R.string.masalah)}\n($masalahBase + ${getString(R.string.radd)})"
+            } else if (aslStep != null && aslStep.originalBase > 0) {
+                "${getString(R.string.masalah)}\n(${aslStep.originalBase} ${aslStep.base})"
+            } else {
+                "${getString(R.string.masalah)}\n($masalahBase)"
+            }
+            
+            val masalahHeader: CharSequence = if (aslStep != null && aslStep.originalBase > 0 && result.baseAzawjiyah <= 0) {
+                val ss = SpannableString(masalahHeaderText)
+                val start = masalahHeaderText.indexOf(aslStep.originalBase.toString())
+                val end = start + aslStep.originalBase.toString().length
+                ss.setSpan(StrikethroughSpan(), start, end, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+                ss
+            } else {
+                masalahHeaderText
+            }
+            addTextToRow(headerRow, masalahHeader, true)
+
+            if (result.baseAzawjiyah > 0) {
+                addTextToRow(headerRow, "${getString(R.string.azawjiyah)}\n(${result.baseAzawjiyah})", true)
+                
+                val arradiyahHeaderText = "${getString(R.string.arradiyah)}\n(${result.baseArradiyahOriginal} ${result.baseArradiyah})"
+                val arradiyahHeader: CharSequence = if (result.baseArradiyahOriginal != result.baseArradiyah && result.baseArradiyahOriginal > 0) {
+                    val ss = SpannableString(arradiyahHeaderText)
+                    val start = arradiyahHeaderText.indexOf(result.baseArradiyahOriginal.toString())
+                    val end = start + result.baseArradiyahOriginal.toString().length
+                    ss.setSpan(StrikethroughSpan(), start, end, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+                    ss
+                } else {
+                    "${getString(R.string.arradiyah)}\n(${result.baseArradiyah})"
+                }
+                addTextToRow(headerRow, arradiyahHeader, true)
+
+                addTextToRow(headerRow, "${getString(R.string.aljami3a)}\n(${aslStep?.base ?: 0})", true)
+            }
+            
+            // Column 4: Tashih (Only if globalMultiplier > 1 or there are groups)
+            if (finalBase > masalahBaseForTashih || hasGroups) {
+                val text = if (finalBase > masalahBaseForTashih) {
+                    "${getString(R.string.tashih)}\n($masalahBaseForTashih $finalBase)"
+                } else {
+                    "${getString(R.string.tashih)}\n($finalBase)"
+                }
+                val ss = SpannableString(text)
+                if (finalBase > masalahBaseForTashih) {
+                    val start = text.indexOf(masalahBaseForTashih.toString())
+                    val end = start + masalahBaseForTashih.toString().length
+                    ss.setSpan(StrikethroughSpan(), start, end, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+                }
+                addTextToRow(headerRow, ss, true)
+            }
         }
         
         addTextToRow(headerRow, "Final\n(%)", true)
@@ -162,7 +222,6 @@ class InheritanceFragment : BaseFragment() {
                 var label = when (heirShare.label) {
                     "0" -> getString(R.string.mahjub)
                     "reste" -> getString(R.string.asabah)
-                    "Fardan wa raddan" -> getString(R.string.fardan_wa_raddan)
                     "1/3 residue" -> if (Locale.getDefault().language == "fr") "1/3 du reste" else "1/3 " + getString(R.string.residue).lowercase()
                     "ibn_mubarak" -> getString(R.string.ibn_mubarak)
                     "akh_mubarak" -> getString(R.string.akh_mubarak)
@@ -185,17 +244,71 @@ class InheritanceFragment : BaseFragment() {
                     addTextToRow(row, if (isMiddleInGroup) label else "", borderType = borderType)
                 }
 
-                // Column 3: Al Masalah (Merged)
-                val partInAsl = heirShare.partInAsl
-                if (heirShare.groupId == -1) {
-                    addTextToRow(row, if (partInAsl > 0) partInAsl.toString() else "-")
+                // Column: Masalah (Original shares before Radd)
+                val partInMasalah = heirShare.partInAslBeforeRadd
+                val pInAsl = heirShare.partInAsl
+                val isRaddHeir = heirShare.explanation.contains("fardan_wa_raddan") || heirShare.explanation.contains("spouse_fardan_wa_raddan")
+
+                val masalahText = if (result.baseAzawjiyah > 0) {
+                    if (partInMasalah > 0) partInMasalah.toString() else "-"
+                } else if (isRaddHeir && pInAsl > partInMasalah && partInMasalah > 0) {
+                    "$partInMasalah + ${pInAsl - partInMasalah} = $pInAsl"
+                } else if (pInAsl > 0) {
+                    pInAsl.toString()
                 } else {
-                    addTextToRow(row, if (isMiddleInGroup && partInAsl > 0) partInAsl.toString() else if (isMiddleInGroup) "-" else "", borderType = borderType)
+                    "-"
+                }
+
+                if (heirShare.groupId == -1) {
+                    addTextToRow(row, masalahText)
+                } else {
+                    addTextToRow(row, if (isMiddleInGroup) masalahText else "", borderType = borderType)
+                }
+
+                if (result.baseAzawjiyah > 0) {
+                    // Azawjiyah
+                    val pAz = heirShare.partAzawjiyah
+                    val isOthersGroup = heirShare.role != InheritanceCalculator.HeirRole.HUSBAND && heirShare.role != InheritanceCalculator.HeirRole.WIFE
+                    
+                    if (isOthersGroup) {
+                        val others = result.heirs.filter { it.role != InheritanceCalculator.HeirRole.HUSBAND && it.role != InheritanceCalculator.HeirRole.WIFE && !it.label.equals("0") }
+                        val firstOther = others.firstOrNull()
+                        val lastOther = others.lastOrNull()
+                        val middleOther = others[others.size / 2]
+                        
+                        val groupBorder = if (heirShare == firstOther) 1 else if (heirShare == lastOther) 2 else 3
+                        val remBase = result.baseAzawjiyah - result.heirs.filter { it.role == InheritanceCalculator.HeirRole.HUSBAND || it.role == InheritanceCalculator.HeirRole.WIFE }.sumOf { kotlin.math.max(0L, it.partAzawjiyah) }
+                        addTextToRow(row, if (heirShare == middleOther) remBase.toString() else "", borderType = groupBorder)
+                    } else {
+                        if (heirShare.groupId == -1) {
+                            addTextToRow(row, if (pAz >= 0) pAz.toString() else "-")
+                        } else {
+                            addTextToRow(row, if (isMiddleInGroup && pAz >= 0) pAz.toString() else if (isMiddleInGroup) "-" else "", borderType = borderType)
+                        }
+                    }
+                    
+                    // Arradiyah
+                    val pArr = heirShare.partArradiyah
+                    if (heirShare.groupId == -1) {
+                        addTextToRow(row, if (pArr >= 0) pArr.toString() else "-")
+                    } else {
+                        addTextToRow(row, if (isMiddleInGroup && pArr >= 0) pArr.toString() else if (isMiddleInGroup) "-" else "", borderType = borderType)
+                    }
+                    
+                    // Al Jami3a
+                    val pJ = heirShare.partInAsl
+                    if (heirShare.groupId == -1) {
+                        addTextToRow(row, if (pJ > 0) pJ.toString() else "-")
+                    } else {
+                        addTextToRow(row, if (isMiddleInGroup && pJ > 0) pJ.toString() else if (isMiddleInGroup) "-" else "", borderType = borderType)
+                    }
                 }
 
                 // Column 4: Tashih (Individual)
-                val partFinal = heirShare.finalPart
-                addTextToRow(row, if (partFinal > 0) partFinal.toString() else "-", borderType = 0)
+                if (finalBase > masalahBaseForTashih || hasGroups) {
+                    val partFinal = heirShare.finalPart
+                    addTextToRow(row, if (partFinal > 0) partFinal.toString() else "-", borderType = 0)
+                }
             }
 
             // After Tashih, everything is individual (separated by lines)
@@ -209,9 +322,18 @@ class InheritanceFragment : BaseFragment() {
 
             // Explanation - Merged back for group as it's the same rule
             val explanationKey = heirShare.explanation
-            val explanationText = if (explanationKey.isNotEmpty()) {
-                getExplanationText(explanationKey)
-            } else ""
+            var explanationText = ""
+            if (explanationKey.isNotEmpty()) {
+                val keys = explanationKey.split("|")
+                explanationText = keys.joinToString("\n") { key ->
+                    val text = getExplanationText(key)
+                    if (key == "fardan_wa_raddan" || key == "spouse_fardan_wa_raddan") {
+                        "+ ${getString(R.string.residue).lowercase()} $text"
+                    } else {
+                        text
+                    }
+                }
+            }
             
             if (heirShare.groupId == -1) {
                 addTextToRow(row, explanationText)
@@ -248,6 +370,7 @@ class InheritanceFragment : BaseFragment() {
             "daughter_1_2" -> R.string.daughter_1_2
             "ibn_mubarak" -> R.string.ibn_mubarak
             "akh_mubarak" -> R.string.akh_mubarak
+            "fardan_wa_raddan", "spouse_fardan_wa_raddan" -> R.string.fardan_wa_raddan
             else -> 0
         }
         return if (resId != 0) getString(resId) else key

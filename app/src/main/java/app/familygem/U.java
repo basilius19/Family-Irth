@@ -648,6 +648,10 @@ public class U {
             personView.findViewById(R.id.person_border).setBackgroundResource(R.drawable.person_border_male);
         else if (Gender.isFemale(person))
             personView.findViewById(R.id.person_border).setBackgroundResource(R.drawable.person_border_female);
+        else if (Gender.isHermaphrodite(person))
+            personView.findViewById(R.id.person_border).setBackgroundResource(R.drawable.person_border_herma);
+        else
+            personView.findViewById(R.id.person_border).setBackgroundResource(R.drawable.person_border_undefined);
         personView.setTag(person.getId());
         return personView;
     }

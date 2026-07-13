@@ -220,6 +220,7 @@
     <string name="residence">Residence</string>
     <string name="occupation">Occupation</string>
     <string name="death">Death</string>
+    <string name="living">Living</string>
     <string name="burial">Burial</string>
     <string name="other">Other</string>
     <string name="note">Note</string>
@@ -467,6 +468,9 @@
     <string name="uthman_ibn_affan">Uthman ibn Affan</string>
     <string name="fardan_wa_raddan">Fardan wa raddan</string>
     <string name="radd">Radd</string>
+    <string name="azawjiyah">Azawjiyah</string>
+    <string name="arradiyah">Arradiyah</string>
+    <string name="aljami3a">Al-Jami\'a</string>
     <string name="asabah">Asabah</string>
     <string name="tashih">Tashih</string>
     <string name="ratio_2_1">2 parts for male, 1 part for female</string>
@@ -523,5 +527,5 @@
     <string name="slave">Slave</string>
     <string name="pregnant">Pregnant</string>
     <string name="disappeared">Disappeared</string>
-    <string name="hermaphrodite">Hermaphrodite</string>
+    <string name="hermaphrodite">Herma</string>
 </resources>

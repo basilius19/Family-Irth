@@ -144,7 +144,7 @@ class FactsFragment : BaseFragment() {
                     val isHerm = "Y" == obj.value
                     textView.text = if (isHerm) getString(R.string.yes) else getString(R.string.no)
                     textView.isVisible = true
-                    iconView.setImageResource(R.drawable.ic_hermaphrodite)
+                    iconView.setImageResource(R.drawable.ic_sex_herma)
                     iconView.isVisible = true
                     iconView.alpha = if (isHerm) 1f else 0.3f
                     if (!isHerm) textView.setTextColor(ContextCompat.getColor(requireContext(), R.color.text_veiled))
@@ -215,9 +215,21 @@ class FactsFragment : BaseFragment() {
                             }
                         }
                     }
-                    "_DISA", "_HERM" -> {
+                    "_DISA" -> {
                         eventView.setOnClickListener {
                             updateFact(obj, if ("Y" == obj.value) "N" else "Y")
+                        }
+                    }
+                    "_HERM" -> {
+                        eventView.setOnClickListener {
+                            val isHerm = "Y" == obj.value
+                            updateFact(obj, if (isHerm) "N" else "Y")
+                            if (!isHerm) { // If setting to Herm, also update SEX tag
+                                person.sex = app.familygem.util.SexUtil().apply {
+                                    val sexFact = person.eventsFacts.find { it.tag == "SEX" } ?: org.folg.gedcom.model.EventFact().apply { tag = "SEX"; person.addEventFact(this) }
+                                    sexFact.value = "H"
+                                }
+                            }
                         }
                     }
                 }
@@ -226,6 +238,7 @@ class FactsFragment : BaseFragment() {
                 sexes["M"] = getString(R.string.male)
                 sexes["F"] = getString(R.string.female)
                 sexes["U"] = getString(R.string.unknown)
+                sexes["H"] = getString(R.string.hermaphrodite)
                 textView.text = text
                 chosenSex = 0
                 for ((key, value) in sexes) {
@@ -235,7 +248,7 @@ class FactsFragment : BaseFragment() {
                     }
                     chosenSex++
                 }
-                if (chosenSex > 2) chosenSex = -1
+                if (chosenSex > 3) chosenSex = -1
                 eventView.setOnClickListener {
                     AlertDialog.Builder(requireContext())
                         .setSingleChoiceItems(sexes.values.toTypedArray<String>(), chosenSex) { dialog: DialogInterface, item: Int ->
