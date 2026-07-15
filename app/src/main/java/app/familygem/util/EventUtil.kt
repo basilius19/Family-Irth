@@ -21,6 +21,8 @@ fun EventFact.writeTitle(): String {
         "_PREG" -> R.string.pregnant
         "_DISA" -> R.string.disappeared
         "_HERM" -> R.string.hermaphrodite
+        "_MASTER" -> R.string.master
+        "_LIBERATOR" -> R.string.liberator
         "STATUS" -> R.string.life_status
         else -> 0
     }

@@ -120,7 +120,7 @@ class FactsFragment : BaseFragment() {
                 }
                 "_FREE" -> {
                     val value = obj.value ?: "Free"
-                    textView.text = when {
+                    var statusText = when {
                         value.equals("raqeeq", true) -> getString(R.string.raqeeq)
                         value.equals("amat", true) -> getString(R.string.amat)
                         value.equals("oum al-walad", true) -> getString(R.string.oum_al_walad)
@@ -128,6 +128,19 @@ class FactsFragment : BaseFragment() {
                         value.equals("slave", true) -> getString(R.string.slave)
                         else -> getString(R.string.free)
                     }
+
+                    if (!value.equals("free", true)) {
+                        val bondTag = if (value.equals("mou3taq", true)) "_LIBERATOR" else "_MASTER"
+                        val bondFact = person.eventsFacts.find { it.tag == bondTag }
+                        var bondId = bondFact?.value
+                        if (bondId != null) {
+                            if (bondId.startsWith("@")) bondId = bondId.substring(1, bondId.length - 1)
+                            val bondPerson = Global.gc.getPerson(bondId)
+                            val bondName = if (bondPerson != null) U.properName(bondPerson) else bondId
+                            statusText += ": $bondName"
+                        }
+                    }
+                    textView.text = statusText
                     textView.isVisible = true
                     iconView.setImageResource(when {
                         value.equals("oum al-walad", true) -> R.drawable.ic_freedom_oum_al_walad

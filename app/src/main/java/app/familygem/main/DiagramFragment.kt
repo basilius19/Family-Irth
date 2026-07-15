@@ -5,10 +5,12 @@ import android.content.Intent
 import android.graphics.Bitmap
 import android.graphics.BlurMaskFilter
 import android.graphics.Canvas
+import android.graphics.Color
 import android.graphics.DashPathEffect
 import android.graphics.Matrix
 import android.graphics.Paint
 import android.graphics.Path
+import android.graphics.PathDashPathEffect
 import android.graphics.pdf.PdfDocument
 import android.os.Bundle
 import android.view.ContextMenu
@@ -102,6 +104,7 @@ class DiagramFragment : BaseFragment(R.layout.diagram_fragment) {
     private var glow: FulcrumGlow? = null
     private lateinit var lines: Lines
     private lateinit var backLines: Lines
+    private lateinit var bondLines: BondLines
     private lateinit var duplicateLines: DuplicateLines
     private var density = 0f
     private var lineStroke = 0 // Lines thickness, in pixels
@@ -326,6 +329,8 @@ class DiagramFragment : BaseFragment(R.layout.diagram_fragment) {
                 box.addView(lines, 0)
                 backLines = Lines(context(), currentGraph.backLines, true)
                 box.addView(backLines, 0)
+                bondLines = BondLines(context(), currentGraph)
+                box.addView(bondLines, 0)
                 duplicateLines = DuplicateLines(context(), currentGraph)
                 box.addView(duplicateLines, 0)
                 val fView = fulcrumView
@@ -377,6 +382,7 @@ class DiagramFragment : BaseFragment(R.layout.diagram_fragment) {
         moveLayout.childHeight = toPx(currentGraph.height) + box.paddingTop * 2
         lines.refresh()
         backLines.refresh()
+        bondLines.refresh()
         duplicateLines.refresh()
         binding.diagramWheel.root.visibility = View.GONE
         val scale = moveLayout.minimumScale()
@@ -897,6 +903,62 @@ class DiagramFragment : BaseFragment(R.layout.diagram_fragment) {
             }
             paths.forEach {
                 canvas.drawPath(it, paint)
+            }
+        }
+    }
+
+    inner class BondLines(context: Context, private val currentGraph: Graph) : View(context) {
+        private val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            style = Paint.Style.STROKE
+            strokeWidth = toPxFloat(3f)
+        }
+        private val matrix = Matrix()
+        private var lastMaxBitmap = 0f
+        private val slaveEffect: PathDashPathEffect
+        private val liberatedEffect: PathDashPathEffect
+        private val bondPath = Path()
+
+        init {
+            val linkPath = Path().apply {
+                addOval(0f, 0f, toPxFloat(10f), toPxFloat(5f), Path.Direction.CW)
+            }
+            slaveEffect = PathDashPathEffect(linkPath, toPxFloat(8f), 0f, PathDashPathEffect.Style.ROTATE)
+            val brokenLinkPath = Path().apply {
+                addArc(0f, 0f, toPxFloat(10f), toPxFloat(5f), 30f, 120f)
+                addArc(0f, 0f, toPxFloat(10f), toPxFloat(5f), 210f, 120f)
+            }
+            liberatedEffect = PathDashPathEffect(brokenLinkPath, toPxFloat(12f), 0f, PathDashPathEffect.Style.ROTATE)
+        }
+
+        fun refresh() {
+            lastMaxBitmap = currentGraph.maxBitmapSize
+            updateLayoutParams<RelativeLayout.LayoutParams> {
+                width = toPx(currentGraph.width)
+                height = toPx(currentGraph.height)
+            }
+            invalidate()
+        }
+
+        override fun onDraw(canvas: Canvas) {
+            val biggestPath = currentGraph.biggestPathSize
+            val maxBitmap = lastMaxBitmap
+            if (maxBitmap > 0 && biggestPath > maxBitmap) {
+                val factor = biggestPath / maxBitmap
+                matrix.setScale(factor, factor)
+                canvas.concat(matrix)
+            }
+            for (node in currentGraph.personNodes) {
+                val person = node.person ?: continue
+                val masterFact = person.eventsFacts.find { it.tag == "_MASTER" || it.tag == "_LIBERATOR" } ?: continue
+                var masterId = masterFact.value ?: continue
+                if (masterId.startsWith("@")) masterId = masterId.substring(1, masterId.length - 1)
+                val targetNode = currentGraph.personNodes.find { it.person?.id == masterId } ?: continue
+                bondPath.reset()
+                bondPath.moveTo(toPxFloat(node.centerX()), toPxFloat(node.centerY()))
+                bondPath.lineTo(toPxFloat(targetNode.centerX()), toPxFloat(targetNode.centerY()))
+                paint.pathEffect = if (masterFact.tag == "_MASTER") slaveEffect else liberatedEffect
+                paint.color = if (masterFact.tag == "_MASTER") Color.BLACK else Color.GRAY
+                canvas.drawPath(bondPath, paint)
             }
         }
     }
