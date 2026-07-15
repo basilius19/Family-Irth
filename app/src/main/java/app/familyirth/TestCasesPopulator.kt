@@ -13,7 +13,6 @@ object TestCasesPopulator {
     suspend fun populate() = withContext(Dispatchers.IO) {
         Log.d("TestCasesPopulator", "Starting population")
         val basicsPath = "test-cases/basics/"
-        val almwareethPath = "test-cases/almwareeth/"
         
         // 1. Basics Cases (ilmsummit.org)
         val basicsCases = listOf(
@@ -167,25 +166,6 @@ object TestCasesPopulator {
             }
         }
 
-        // 2. Almwareeth Cases (Sync with almwareeth.com)
-        val almCases = listOf(
-            Pair("Mother 1, GrandDaughter 3, FullUncle 2", "https://almwareeth.com/masaala/ng5w0l7s"),
-            Pair("Husband 1, Mother 1, FullBrother 1, MaternalBrother 2", "https://almwareeth.com/masaala/mushtarakah"),
-            Pair("Wife 1, Mother 1, Father 1", "https://almwareeth.com/masaala/umariyyah_wife"),
-            Pair("Husband 1, Mother 1, Father 1", "https://almwareeth.com/masaala/umariyyah_husband")
-        )
-
-        almCases.forEachIndexed { index, (heirsDesc, url) ->
-            val treeId = 40000 + index + 1
-            if (Global.settings.getTree(treeId) == null) {
-                val title = "Almwareeth #${index + 1} ($heirsDesc)"
-                val gedcom = buildGedcom(heirsDesc)
-                val tree = Settings.Tree(treeId, title, gedcom.people.size, 1, "I1", null, null, 0, almwareethPath, url)
-                withContext(Dispatchers.Main) { Global.settings.addTree(tree) }
-                TreeUtil.saveJson(gedcom, treeId, false)
-            }
-        }
-
         // 3. FULL Case
         val fullTreeId = 50000
         if (Global.settings.getTree(fullTreeId) == null) {
@@ -196,35 +176,10 @@ object TestCasesPopulator {
             TreeUtil.saveJson(gedcom, fullTreeId, false)
         }
 
-        // 4. Religion Test Cases
-        val relTreeId1 = 60000
-        if (Global.settings.getTree(relTreeId1) == null) {
-            val title = "Religion: Muslim deceased, Christian Wife, Muslim Son"
-            val gc = buildGedcom("Wife 1, Son 1")
-            gc.people.find { it.names[0].value.startsWith("Epouse") }?.addEventFact(EventFact().apply { tag = "RELI"; value = "Christianity" })
-            val tree = Settings.Tree(relTreeId1, title, gc.people.size, 1, "I1", null, null, 0, "test-cases/", null)
-            withContext(Dispatchers.Main) { Global.settings.addTree(tree) }
-            TreeUtil.saveJson(gc, relTreeId1, false)
-        }
-        val relTreeId2 = 60001
-        if (Global.settings.getTree(relTreeId2) == null) {
-            val title = "Religion: Christian deceased, Muslim Son"
-            val gc = buildGedcom("Son 1")
-            gc.getPerson("I1")?.addEventFact(EventFact().apply { tag = "RELI"; value = "Christianity" })
-            val tree = Settings.Tree(relTreeId2, title, gc.people.size, 1, "I1", null, null, 0, "test-cases/", null)
-            withContext(Dispatchers.Main) { Global.settings.addTree(tree) }
-            TreeUtil.saveJson(gc, relTreeId2, false)
-        }
-
-        val relTreeId3 = 60002
-        if (Global.settings.getTree(relTreeId3) == null) {
-            val title = "Religion: Christian deceased, Christian Son"
-            val gc = buildGedcom("Son 1")
-            gc.getPerson("I1")?.addEventFact(EventFact().apply { tag = "RELI"; value = "Christianity" })
-            gc.people.find { it.names[0].value.startsWith("Fils") }?.addEventFact(EventFact().apply { tag = "RELI"; value = "Christianity" })
-            val tree = Settings.Tree(relTreeId3, title, gc.people.size, 1, "I1", null, null, 0, "test-cases/", null)
-            withContext(Dispatchers.Main) { Global.settings.addTree(tree) }
-            TreeUtil.saveJson(gc, relTreeId3, false)
+        listOf(40001, 40002, 40003, 40004, 60000, 60001, 60002).forEach { id ->
+            if (Global.settings.getTree(id) != null) {
+                withContext(Dispatchers.Main) { Global.settings.deleteTree(id) }
+            }
         }
 
         withContext(Dispatchers.Main) {

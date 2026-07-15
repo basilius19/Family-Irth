@@ -36,4 +36,5 @@
     <color name="table_group_2">#F2F2F2</color>
     <color name="table_group_3">#EBEBEB</color>
     <color name="table_border">#CCCCCC</color>
+    <color name="error">#B00020</color>
 </resources>

@@ -23,34 +23,6 @@ class InheritanceSettingsActivity : BaseActivity(R.string.inheritance_settings) 
             maySave = true
         }
 
-        val showInheritance = binding.inheritanceSettingsShowInheritance
-        showInheritance.isChecked = Global.settings.diagram.showInheritance
-        showInheritance.setOnCheckedChangeListener { _, isChecked ->
-            binding.inheritanceSettingsShowInheritanceBar.isEnabled = isChecked
-            maySave = true
-        }
-
-        val showInheritanceBar = binding.inheritanceSettingsShowInheritanceBar
-        showInheritanceBar.isChecked = Global.settings.diagram.showInheritanceBar
-        showInheritanceBar.isEnabled = showInheritance.isChecked
-        showInheritanceBar.setOnCheckedChangeListener { _, _ ->
-            maySave = true
-        }
-
-        val displayIconBar = binding.inheritanceSettingsDisplayIconBar
-        displayIconBar.isChecked = Global.settings.diagram.displayIconBar
-        displayIconBar.setOnCheckedChangeListener { _, isChecked ->
-            binding.inheritanceSettingsInteractiveIconBar.isEnabled = isChecked
-            maySave = true
-        }
-
-        val interactiveIconBar = binding.inheritanceSettingsInteractiveIconBar
-        interactiveIconBar.isChecked = Global.settings.diagram.interactiveIconBar
-        interactiveIconBar.isEnabled = displayIconBar.isChecked
-        interactiveIconBar.setOnCheckedChangeListener { _, _ ->
-            maySave = true
-        }
-
         val simplified = binding.inheritanceSettingsSimplified
         simplified.isChecked = Global.settings.inheritanceSimplified
         simplified.setOnCheckedChangeListener { _, _ ->
@@ -129,10 +101,6 @@ class InheritanceSettingsActivity : BaseActivity(R.string.inheritance_settings) 
         super.onPause()
         if (maySave) {
             Global.settings.saveInheritanceSettings = binding.inheritanceSettingsSaveSettings.isChecked
-            Global.settings.diagram.showInheritance = binding.inheritanceSettingsShowInheritance.isChecked
-            Global.settings.diagram.showInheritanceBar = binding.inheritanceSettingsShowInheritanceBar.isChecked
-            Global.settings.diagram.displayIconBar = binding.inheritanceSettingsDisplayIconBar.isChecked
-            Global.settings.diagram.interactiveIconBar = binding.inheritanceSettingsInteractiveIconBar.isChecked
             Global.settings.inheritanceSimplified = binding.inheritanceSettingsSimplified.isChecked
             Global.settings.inheritanceHimariyya = binding.inheritanceSettingsHimariyya.isChecked
             Global.settings.inheritanceOmariyatayn = if (binding.inheritanceSettingsOmariyatayn.isChecked) "joumhour" else "ibn_abbas"

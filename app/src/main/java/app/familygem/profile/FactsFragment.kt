@@ -43,8 +43,9 @@ class FactsFragment : BaseFragment() {
         if (prepareContent()) {
             person.names.forEach { placeEvent(layout, it.writeTitle(), U.firstAndLastName(it, " "), it) }
 
-            val customTags = listOf("RELI", "_FREE", "_PREG", "_DISA", "_HERM")
+            val customTags = listOf("STATUS", "RELI", "_FREE", "SEX", "_PREG")
             val existingEvents = person.eventsFacts.toMutableList()
+            existingEvents.removeAll { it.tag == "_DISA" || it.tag == "_HERM" }
 
             // Display custom tags at the top of the list for better visibility
             customTags.forEach { tag ->
@@ -131,23 +132,38 @@ class FactsFragment : BaseFragment() {
                     iconView.alpha = if (isPreg) 1f else 0.3f
                     if (!isPreg) textView.setTextColor(ContextCompat.getColor(requireContext(), R.color.text_veiled))
                 }
-                "_DISA" -> {
-                    val isDisa = "Y" == obj.value
-                    textView.text = if (isDisa) getString(R.string.yes) else getString(R.string.no)
+                "STATUS" -> {
+                    val isDead = U.isDead(person)
+                    val isDisa = person.eventsFacts.any { it.tag == "_DISA" && it.value == "Y" }
+                    textView.text = when {
+                        isDead -> getString(R.string.dead)
+                        isDisa -> getString(R.string.disappeared)
+                        else -> getString(R.string.living)
+                    }
                     textView.isVisible = true
-                    iconView.setImageResource(R.drawable.ic_disappeared)
+                    iconView.setImageResource(when {
+                        isDead -> R.drawable.defunto
+                        isDisa -> R.drawable.ic_disappeared
+                        else -> R.drawable.menu_persona
+                    })
                     iconView.isVisible = true
-                    iconView.alpha = if (isDisa) 1f else 0.3f
-                    if (!isDisa) textView.setTextColor(ContextCompat.getColor(requireContext(), R.color.text_veiled))
                 }
-                "_HERM" -> {
-                    val isHerm = "Y" == obj.value
-                    textView.text = if (isHerm) getString(R.string.yes) else getString(R.string.no)
+                "SEX" -> {
+                    val sex = person.sex
+                    val sexes: MutableMap<String, String> = LinkedHashMap()
+                    sexes["M"] = getString(R.string.male)
+                    sexes["F"] = getString(R.string.female)
+                    sexes["U"] = getString(R.string.unknown)
+                    sexes["H"] = getString(R.string.hermaphrodite)
+                    textView.text = sexes[obj.value] ?: sexes["U"]
                     textView.isVisible = true
-                    iconView.setImageResource(R.drawable.ic_sex_herma)
+                    iconView.setImageResource(when {
+                        sex.isMale() -> R.drawable.ic_sex_male
+                        sex.isFemale() -> R.drawable.ic_sex_female
+                        sex.isHermaphrodite() -> R.drawable.ic_sex_herma
+                        else -> R.drawable.ic_sex_unknown
+                    })
                     iconView.isVisible = true
-                    iconView.alpha = if (isHerm) 1f else 0.3f
-                    if (!isHerm) textView.setTextColor(ContextCompat.getColor(requireContext(), R.color.text_veiled))
                 }
             }
         }
@@ -185,9 +201,58 @@ class FactsFragment : BaseFragment() {
                 }
             }
         } else if (obj is EventFact) {
-            val customTags = listOf("RELI", "_FREE", "_PREG", "_DISA", "_HERM")
+            val customTags = listOf("STATUS", "RELI", "_FREE", "SEX", "_PREG")
             if (customTags.contains(obj.tag)) {
                 when (obj.tag) {
+                    "STATUS" -> {
+                        eventView.setOnClickListener {
+                            val isDead = U.isDead(person)
+                            val isDisa = person.eventsFacts.any { it.tag == "_DISA" && it.value == "Y" }
+
+                            // Cycle: Living -> Dead -> Disappeared -> Living
+                            if (!isDead && !isDisa) { // Living -> Dead
+                                val death = EventFact()
+                                death.tag = "DEAT"
+                                person.addEventFact(death)
+                            } else if (isDead) { // Dead -> Disappeared
+                                person.eventsFacts.removeAll { it.tag == "DEAT" || it.tag == "BURI" }
+                                val disa = EventFact()
+                                disa.tag = "_DISA"
+                                disa.value = "Y"
+                                person.addEventFact(disa)
+                            } else { // Disappeared -> Living
+                                person.eventsFacts.removeAll { it.tag == "_DISA" }
+                            }
+                            TreeUtil.save(true, person)
+                            refresh()
+                        }
+                    }
+                    "SEX" -> {
+                        val sexes: MutableMap<String, String> = LinkedHashMap()
+                        sexes["M"] = getString(R.string.male)
+                        sexes["F"] = getString(R.string.female)
+                        sexes["U"] = getString(R.string.unknown)
+                        sexes["H"] = getString(R.string.hermaphrodite)
+                        chosenSex = 0
+                        for ((key, _) in sexes) {
+                            if (obj.value == key) break
+                            chosenSex++
+                        }
+                        if (chosenSex > 3) chosenSex = -1
+                        eventView.setOnClickListener {
+                            AlertDialog.Builder(requireContext())
+                                .setSingleChoiceItems(sexes.values.toTypedArray<String>(), chosenSex) { dialog: DialogInterface, item: Int ->
+                                    if (!person.eventsFacts.contains(obj)) {
+                                        person.addEventFact(obj)
+                                    }
+                                    obj.value = ArrayList(sexes.keys)[item]
+                                    updateSpouseRoles(person)
+                                    dialog.dismiss()
+                                    refresh()
+                                    TreeUtil.save(true, person)
+                                }.show()
+                        }
+                    }
                     "RELI" -> {
                         val religions = arrayOf(getString(R.string.islam), getString(R.string.christianity), getString(R.string.judaism), getString(R.string.religion_other))
                         val values = arrayOf("Islam", "Christianity", "Judaism", "Other")
@@ -215,49 +280,6 @@ class FactsFragment : BaseFragment() {
                             }
                         }
                     }
-                    "_DISA" -> {
-                        eventView.setOnClickListener {
-                            updateFact(obj, if ("Y" == obj.value) "N" else "Y")
-                        }
-                    }
-                    "_HERM" -> {
-                        eventView.setOnClickListener {
-                            val isHerm = "Y" == obj.value
-                            updateFact(obj, if (isHerm) "N" else "Y")
-                            if (!isHerm) { // If setting to Herm, also update SEX tag
-                                person.sex = app.familygem.util.SexUtil().apply {
-                                    val sexFact = person.eventsFacts.find { it.tag == "SEX" } ?: org.folg.gedcom.model.EventFact().apply { tag = "SEX"; person.addEventFact(this) }
-                                    sexFact.value = "H"
-                                }
-                            }
-                        }
-                    }
-                }
-            } else if (obj.tag != null && obj.tag == "SEX") {
-                val sexes: MutableMap<String, String> = LinkedHashMap()
-                sexes["M"] = getString(R.string.male)
-                sexes["F"] = getString(R.string.female)
-                sexes["U"] = getString(R.string.unknown)
-                sexes["H"] = getString(R.string.hermaphrodite)
-                textView.text = text
-                chosenSex = 0
-                for ((key, value) in sexes) {
-                    if (text == key) {
-                        textView.text = value
-                        break
-                    }
-                    chosenSex++
-                }
-                if (chosenSex > 3) chosenSex = -1
-                eventView.setOnClickListener {
-                    AlertDialog.Builder(requireContext())
-                        .setSingleChoiceItems(sexes.values.toTypedArray<String>(), chosenSex) { dialog: DialogInterface, item: Int ->
-                            obj.value = ArrayList(sexes.keys)[item]
-                            updateSpouseRoles(person)
-                            dialog.dismiss()
-                            refresh()
-                            TreeUtil.save(true, person)
-                        }.show()
                 }
             } else { // All other events
                 U.placeMedia(otherLayout, obj as MediaContainer, false)

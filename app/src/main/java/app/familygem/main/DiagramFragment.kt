@@ -60,6 +60,7 @@ import app.familygem.profile.ProfileActivity
 import app.familygem.util.ChangeUtil
 import app.familygem.util.FamilyUtil
 import app.familygem.util.FileUtil
+import app.familygem.util.GedcomScripts
 import app.familygem.util.InsetsUtil
 import app.familygem.util.PersonUtil
 import app.familygem.util.TreeUtil
@@ -135,6 +136,7 @@ class DiagramFragment : BaseFragment(R.layout.diagram_fragment) {
             val settings = PopupMenu(context(), it)
             val menu = settings.menu
             menu.add(0, 3, 0, R.string.inheritance_settings)
+            menu.add(0, 4, 0, R.string.scripts)
             menu.add(0, 0, 0, R.string.diagram_settings)
             if (Global.gc.people.isNotEmpty()) {
                 menu.add(0, 1, 0, R.string.export_png)
@@ -145,6 +147,7 @@ class DiagramFragment : BaseFragment(R.layout.diagram_fragment) {
                 when (item.itemId) {
                     0 -> startActivity(Intent(context(), DiagramSettingsActivity::class.java))
                     3 -> app.familyirth.ui.InheritanceUtil.showSettingsDialog(context()) { refreshAll() }
+                    4 -> GedcomScripts.showScriptsDialog(context(), Global.settings.openTree) { refreshAll() }
                     1 -> generatePng() 
                     2 -> generatePdf() 
                     else -> return@setOnMenuItemClickListener false
@@ -339,7 +342,22 @@ class DiagramFragment : BaseFragment(R.layout.diagram_fragment) {
     }
 
     private fun refreshInheritance() {
-        refreshAll()
+        val calculator = InheritanceCalculator(Global.gc)
+        val fulcrumPerson = graph.personNodes.find { it.isFulcrumNode }?.person ?: Global.gc.getPerson(Global.indi)
+        inheritanceResult = if (Global.settings.diagram.showInheritance && fulcrumPerson != null) {
+            try {
+                calculator.calculate(fulcrumPerson)
+            } catch (e: Exception) {
+                e.printStackTrace()
+                null
+            }
+        } else {
+            null
+        }
+        graphicNodes.forEach {
+            (it as? GraphicPerson)?.updateInheritance()
+            (it as? GraphicMiniCard)?.updateInheritance()
+        }
     }
 
     private fun displaceDiagram(currentGraph: Graph) {
@@ -506,8 +524,8 @@ class DiagramFragment : BaseFragment(R.layout.diagram_fragment) {
                     })
                     findViewById<View>(R.id.card_mourn).visibility = if (isDead) VISIBLE else GONE
                     // Religion
-                    val religionFact = person.eventsFacts.find { it.tag == "RELI" }?.value
-                    iconReligion.setImageResource(when(religionFact?.lowercase()) {
+                    val religionFact = person.eventsFacts.find { it.tag == "RELI" }?.value ?: "Islam"
+                    iconReligion.setImageResource(when(religionFact.lowercase()) {
                         "islam" -> R.drawable.ic_religion_islam
                         "christianity" -> R.drawable.ic_religion_christianity
                         "judaism" -> R.drawable.ic_religion_judaism
@@ -587,7 +605,13 @@ class DiagramFragment : BaseFragment(R.layout.diagram_fragment) {
                         PersonUtil.saveFact(person, "_HERM", null) // Cleanup legacy if exists
                         FamilyUtil.updateSpouseRoles(person)
                         TreeUtil.save(true, person)
-                        refreshAll() // Need to refresh to update borders and pregnancy icon visibility
+                        val sex = person.sex
+                        if (sex.isMale()) border.setBackgroundResource(R.drawable.person_border_male)
+                        else if (sex.isFemale()) border.setBackgroundResource(R.drawable.person_border_female)
+                        else if (sex.isHermaphrodite()) border.setBackgroundResource(R.drawable.person_border_herma)
+                        else border.setBackgroundResource(R.drawable.person_border_undefined)
+                        updateIcons()
+                        refreshInheritance()
                     }
                     iconPregnancy.setOnClickListener {
                         if (person.sex.isFemale()) {

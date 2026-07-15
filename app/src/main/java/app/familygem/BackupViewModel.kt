@@ -245,7 +245,7 @@ class BackupViewModel(application: Application) : AndroidViewModel(application) 
         }
     }
 
-    private suspend fun backupTree(tree: Tree): Result<DocumentFile> {
+    internal suspend fun backupTree(tree: Tree): Result<DocumentFile> {
         Log.i(TAG, "Backup of tree ${tree.id} started")
         return try {
             DocumentFile.fromTreeUri(context, Uri.parse(Global.settings.backupUri))?.let { folder ->

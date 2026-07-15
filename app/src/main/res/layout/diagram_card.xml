@@ -4,7 +4,8 @@
     xmlns:tools="http://schemas.android.com/tools"
     android:layout_width="wrap_content"
     android:layout_height="wrap_content"
-    android:minWidth="30dp">
+    android:minWidth="134dp"
+    android:minHeight="134dp">
 
     <ImageView
         android:id="@+id/card_background"
@@ -36,7 +37,6 @@
         tools:visibility="visible"
         android:background="@drawable/interactive_bar_background"
         app:layout_constraintTop_toTopOf="parent"
-        app:layout_constraintBottom_toBottomOf="parent"
         app:layout_constraintStart_toStartOf="parent">
 
         <ImageView
@@ -87,10 +87,10 @@
         android:background="?android:attr/selectableItemBackground"
         android:gravity="center_horizontal"
         android:orientation="vertical"
-        android:paddingLeft="6dp"
-        android:paddingTop="5dp"
-        android:paddingRight="6dp"
-        android:paddingBottom="6dp"
+        android:paddingLeft="8dp"
+        android:paddingTop="7dp"
+        android:paddingRight="8dp"
+        android:paddingBottom="8dp"
         app:layout_constraintBottom_toBottomOf="parent"
         app:layout_constraintEnd_toStartOf="@+id/inheritance_bar_container"
         app:layout_constraintStart_toEndOf="@+id/card_icon_bar"

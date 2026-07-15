@@ -26,6 +26,7 @@ import app.familygem.constant.Image
 import app.familygem.databinding.MainActivityBinding
 import app.familygem.detail.MediaActivity
 import app.familygem.util.FileUtil.showImage
+import app.familygem.util.GedcomScripts
 import app.familygem.util.TreeUtil
 import app.familygem.visitor.FindStack
 import app.familygem.visitor.MediaList
@@ -170,6 +171,18 @@ class MainActivity : AppCompatActivity(), NavigationView.OnNavigationItemSelecte
         frontFragment.showContent()
     }
 
+    fun showConfirmationBar(onConfirm: () -> Unit, onRevert: () -> Unit) {
+        binding.mainConfirmationBar.visibility = View.VISIBLE
+        binding.mainConfirmButton.setOnClickListener {
+            binding.mainConfirmationBar.visibility = View.GONE
+            onConfirm()
+        }
+        binding.mainRevertButton.setOnClickListener {
+            binding.mainConfirmationBar.visibility = View.GONE
+            onRevert()
+        }
+    }
+
     fun furnishMenu() {
         val menuHeader = binding.mainMenu.getHeaderView(0)
         val imageView = menuHeader.findViewById<ImageView>(R.id.menuHeader_image)
@@ -222,6 +235,7 @@ class MainActivity : AppCompatActivity(), NavigationView.OnNavigationItemSelecte
         super.onResume()
         if (Global.gc != null) {
             refreshInterface()
+            GedcomScripts.handlePendingScript(this)
         }
     }
 

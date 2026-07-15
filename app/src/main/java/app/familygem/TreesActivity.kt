@@ -1,5 +1,6 @@
 package app.familygem
 
+import android.content.DialogInterface
 import android.content.Intent
 import android.os.Build
 import android.util.Log
@@ -203,6 +204,7 @@ class TreesActivity : AppCompatActivity() {
                         menu.add(0, 8, 0, R.string.make_backup)
                     if (exists && Global.settings.expert && !exhausted)
                         menu.add(0, 9, 0, R.string.export_gedcom)
+                    menu.add(0, 12, 0, R.string.scripts)
                     menu.add(0, 10, 0, R.string.delete)
                     popup.setOnMenuItemClickListener(MenuItemClickListener(position, treeId))
                     popup.show()
@@ -443,6 +445,8 @@ class TreesActivity : AppCompatActivity() {
                 }
             } else if (id == 11) {
                 showMoveToDialog(treeId)
+            } else if (id == 12) {
+                showScriptsDialog(treeId)
             } else {
                 return false
             }
@@ -575,6 +579,12 @@ class TreesActivity : AppCompatActivity() {
             }
             .setNegativeButton(R.string.cancel, null)
             .show()
+    }
+
+    private fun showScriptsDialog(treeId: Int) {
+        GedcomScripts.showScriptsDialog(this, treeId) {
+            updateList()
+        }
     }
 
     private fun showNewFolderDialog(tree: Settings.Tree) {

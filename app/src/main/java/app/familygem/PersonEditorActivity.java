@@ -283,9 +283,10 @@ public class PersonEditorActivity extends BaseActivity {
             // Religion, Freedom, etc.
             for (EventFact fact : person.getEventsFacts()) {
                 if ("RELI".equals(fact.getTag())) {
-                    if ("Islam".equalsIgnoreCase(fact.getValue())) religionIslam.setChecked(true);
-                    else if ("Christianity".equalsIgnoreCase(fact.getValue())) religionChristianity.setChecked(true);
-                    else if ("Judaism".equalsIgnoreCase(fact.getValue())) religionJudaism.setChecked(true);
+                    String value = fact.getValue();
+                    if (value == null || "Islam".equalsIgnoreCase(value)) religionIslam.setChecked(true);
+                    else if ("Christianity".equalsIgnoreCase(value)) religionChristianity.setChecked(true);
+                    else if ("Judaism".equalsIgnoreCase(value)) religionJudaism.setChecked(true);
                     else religionOther.setChecked(true);
                 } else if ("_FREE".equals(fact.getTag())) {
                     slaveSwitch.setChecked("Slave".equalsIgnoreCase(fact.getValue()));

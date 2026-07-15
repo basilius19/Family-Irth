@@ -27,6 +27,10 @@ class DiagramSettingsActivity : BaseActivity(R.string.diagram_settings) {
     private lateinit var cousins: SeekBar
     private lateinit var numbers: SwitchCompat
     private lateinit var duplicateLines: SwitchCompat
+    private lateinit var showInheritance: SwitchCompat
+    private lateinit var showInheritanceBar: SwitchCompat
+    private lateinit var displayIconBar: SwitchCompat
+    private lateinit var interactiveIconBar: SwitchCompat
     private lateinit var indicator: LinearLayout
     private lateinit var animator: AnimatorSet
     private var leftToRight = true
@@ -145,6 +149,31 @@ class DiagramSettingsActivity : BaseActivity(R.string.diagram_settings) {
         duplicateLines.setOnCheckedChangeListener { _, _ ->
             maySave = true
         }
+        // Inheritance
+        showInheritance = binding.diagramSettingsShowInheritance
+        showInheritance.isChecked = Global.settings.diagram.showInheritance
+        showInheritance.setOnCheckedChangeListener { _, isChecked ->
+            showInheritanceBar.isEnabled = isChecked
+            maySave = true
+        }
+        showInheritanceBar = binding.diagramSettingsShowInheritanceBar
+        showInheritanceBar.isChecked = Global.settings.diagram.showInheritanceBar
+        showInheritanceBar.isEnabled = showInheritance.isChecked
+        showInheritanceBar.setOnCheckedChangeListener { _, _ ->
+            maySave = true
+        }
+        displayIconBar = binding.diagramSettingsDisplayIconBar
+        displayIconBar.isChecked = Global.settings.diagram.displayIconBar
+        displayIconBar.setOnCheckedChangeListener { _, isChecked ->
+            interactiveIconBar.isEnabled = isChecked
+            maySave = true
+        }
+        interactiveIconBar = binding.diagramSettingsInteractiveIconBar
+        interactiveIconBar.isChecked = Global.settings.diagram.interactiveIconBar
+        interactiveIconBar.isEnabled = displayIconBar.isChecked
+        interactiveIconBar.setOnCheckedChangeListener { _, _ ->
+            maySave = true
+        }
         val alphaIn = ObjectAnimator.ofFloat(indicator, View.ALPHA, 1F)
         alphaIn.duration = 0
         val alphaOut = ObjectAnimator.ofFloat(indicator, View.ALPHA, 1F, 0F)
@@ -205,6 +234,10 @@ class DiagramSettingsActivity : BaseActivity(R.string.diagram_settings) {
                 diagram.cousins = convert(cousins.progress)
                 diagram.numbers = numbers.isChecked
                 diagram.duplicates = duplicateLines.isChecked
+                diagram.showInheritance = showInheritance.isChecked
+                diagram.showInheritanceBar = showInheritanceBar.isChecked
+                diagram.displayIconBar = displayIconBar.isChecked
+                diagram.interactiveIconBar = interactiveIconBar.isChecked
                 save()
             }
             Global.edited = true

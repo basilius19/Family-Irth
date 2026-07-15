@@ -26,36 +26,6 @@
         android:text="@string/save_settings" />
 
     <androidx.appcompat.widget.SwitchCompat
-        android:id="@+id/inheritanceSettings_showInheritance"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_marginTop="30dp"
-        android:text="@string/show_inheritance" />
-
-    <androidx.appcompat.widget.SwitchCompat
-        android:id="@+id/inheritanceSettings_showInheritanceBar"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_marginTop="10dp"
-        android:layout_marginStart="20dp"
-        android:text="@string/show_inheritance_bar" />
-
-    <androidx.appcompat.widget.SwitchCompat
-        android:id="@+id/inheritanceSettings_displayIconBar"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_marginTop="30dp"
-        android:text="@string/display_icon_bar" />
-
-    <androidx.appcompat.widget.SwitchCompat
-        android:id="@+id/inheritanceSettings_interactiveIconBar"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_marginTop="10dp"
-        android:layout_marginStart="20dp"
-        android:text="@string/interactive_icon_bar" />
-
-    <androidx.appcompat.widget.SwitchCompat
         android:id="@+id/inheritanceSettings_simplified"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"

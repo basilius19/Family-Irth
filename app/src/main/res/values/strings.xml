@@ -98,6 +98,17 @@
     <string name="file">File</string>
     <string name="characrter_set">Charset</string>
     <string name="version">Version</string>
+    <string name="scripts">Inheritance compatibility scripts</string>
+    <string name="script_all_dead">Set all people as deceased</string>
+    <string name="script_older_than_x_dead">Set all older than %d years as deceased</string>
+    <string name="script_generation_x_dead">Set generation %d and above as deceased</string>
+    <string name="script_all_islam">Set all religions to Islam</string>
+    <string name="script_all_free">Set all freedom status to Free</string>
+    <string name="script_all_non_pregnant">Set all women as non-pregnant</string>
+    <string name="script_applied">Modifications applied</string>
+    <string name="confirm_changes">Confirm</string>
+    <string name="revert_changes">Revert</string>
+    <string name="scripts_propose_import">Would you like to run compatibility scripts for this GEDCOM?</string>
     <string name="language">Language</string>
     <string name="copyright">Copyright</string>
     <string name="software">Software</string>
@@ -533,4 +544,13 @@
     <string name="pregnant">Pregnant</string>
     <string name="disappeared">Disappeared</string>
     <string name="hermaphrodite">Herma</string>
+    <string name="life_status">Status</string>
+    <string name="script_generic">Generic script…</string>
+    <string name="filter_by">Filter by</string>
+    <string name="set_to">Set to</string>
+    <string name="operator">Operator</string>
+    <string name="equals">Equals</string>
+    <string name="greater_than">Greater than</string>
+    <string name="smaller_than">Smaller than</string>
+    <string name="all">All</string>
 </resources>

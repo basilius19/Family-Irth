@@ -1,6 +1,7 @@
 package app.familygem.util
 
 import android.content.Context
+import android.content.DialogInterface
 import android.content.Intent
 import android.net.Uri
 import android.view.LayoutInflater
@@ -375,16 +376,26 @@ object TreeUtil {
             Global.settings.addTree(Tree(id, name, gedcom.people.size, countGenerations(gedcom, null), findRootId(gedcom), null, null, 0, path, null))
             Notifier(context, gedcom, id, Notifier.What.CREATE)
             withContext(Main) {
+                val onImportFinished = {
+                    AlertDialog.Builder(context).setMessage(R.string.scripts_propose_import)
+                        .setPositiveButton(android.R.string.ok) { _: DialogInterface, _: Int ->
+                            GedcomScripts.showScriptsDialog(context, id) {
+                                onSuccessWithMessage()
+                            }
+                        }.setNegativeButton(android.R.string.cancel) { _: DialogInterface, _: Int ->
+                            onSuccessWithMessage()
+                        }.show()
+                }
                 // If necessary propose to show advanced tools
                 if (gedcom.sources.isNotEmpty() && !Global.settings.expert) {
                     AlertDialog.Builder(context).setMessage(R.string.complex_tree_advanced_tools)
-                        .setPositiveButton(android.R.string.ok) { _, _ ->
+                        .setPositiveButton(android.R.string.ok) { _: DialogInterface, _: Int ->
                             Global.settings.expert = true
                             Global.settings.save()
-                            onSuccessWithMessage()
-                        }.setNegativeButton(android.R.string.cancel) { _, _ -> onSuccessWithMessage() }
+                            onImportFinished()
+                        }.setNegativeButton(android.R.string.cancel) { _: DialogInterface, _: Int -> onImportFinished() }
                         .show()
-                } else onSuccessWithMessage()
+                } else onImportFinished()
             }
         } catch (exception: Exception) {
             withContext(Main) {

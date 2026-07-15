@@ -98,6 +98,17 @@
     <string name="address">Adresse</string>
     <string name="corporation">Entreprise</string>
     <string name="software">Logiciel</string>
+    <string name="scripts">Scripts de compatibilité d\'héritage</string>
+    <string name="script_all_dead">Définir tout le monde comme décédé</string>
+    <string name="script_older_than_x_dead">Définir comme décédés ceux de plus de %d ans</string>
+    <string name="script_generation_x_dead">Définir comme décédés la %de génération et plus</string>
+    <string name="script_all_islam">Définir toutes les religions sur Islam</string>
+    <string name="script_all_free">Définir tout le monde comme libre</string>
+    <string name="script_all_non_pregnant">Définir toutes les femmes comme non enceintes</string>
+    <string name="script_applied">Modifications appliquées</string>
+    <string name="confirm_changes">Confirmer</string>
+    <string name="revert_changes">Annuler</string>
+    <string name="scripts_propose_import">Souhaitez-vous lancer les scripts de compatibilité pour ce GEDCOM ?</string>
     <string name="copyright">Droit d\'auteur</string>
     <string name="language">Langue</string>
     <string name="version">Version</string>
@@ -474,6 +485,7 @@
     <string name="pregnant">Enceinte</string>
     <string name="disappeared">Disparu</string>
     <string name="hermaphrodite">Herma</string>
+    <string name="life_status">État</string>
     <string name="display_icon_bar">Affichage de la barre</string>
     <string name="interactive_icon_bar">Interactivité de la barre</string>
     <string name="show_inheritance">Afficher l\'héritage</string>

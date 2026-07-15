@@ -21,6 +21,7 @@ fun EventFact.writeTitle(): String {
         "_PREG" -> R.string.pregnant
         "_DISA" -> R.string.disappeared
         "_HERM" -> R.string.hermaphrodite
+        "STATUS" -> R.string.life_status
         else -> 0
     }
     var txt = if (string != 0) Global.context.getString(string) else displayType

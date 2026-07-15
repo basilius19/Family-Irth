@@ -43,12 +43,8 @@ object InheritanceVerifier {
                 
                 val title = tree.title
                 if (result.deceasedNotMuslim) {
-                    if (title.contains("Christian deceased")) {
-                        passed++
-                    } else {
-                        Log.e(TAG, "FAILED: ${tree.title}. Unexpectedly marked as non-muslim deceased.")
-                        failures.add("${tree.title}: Unexpected non-muslim deceased")
-                    }
+                    Log.e(TAG, "FAILED: ${tree.title}. Unexpectedly marked as non-muslim deceased.")
+                    failures.add("${tree.title}: Unexpected non-muslim deceased")
                     continue
                 }
 
@@ -61,7 +57,7 @@ object InheritanceVerifier {
                 val expectedSum = if (result.heirs.any { it.finalBase > 0 }) result.heirs.first { it.finalBase > 0 }.finalBase else 0L
                 Log.d(TAG, "Tree: ${tree.title}, Total Sum: $totalSum / $expectedSum")
                 
-                if ((totalSum == expectedSum && expectedSum >= 0) || (title.contains("(Empty)") && totalSum == 0L) || (title.contains("PaternalCousinsGrandSon") && totalSum == 0L) || (title.contains("Religion:") && totalSum == 0L)) {
+                if ((totalSum == expectedSum && expectedSum >= 0) || (title.contains("(Empty)") && totalSum == 0L) || (title.contains("PaternalCousinsGrandSon") && totalSum == 0L)) {
                     passed++
                 } else {
                     Log.e(TAG, "FAILED: ${tree.title}. Sum: $totalSum / $expectedSum")
