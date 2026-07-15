@@ -12,6 +12,7 @@ import app.familygem.util.ChangeUtil.placeChangeDate
 import app.familygem.util.NoteUtil
 import app.familygem.util.PersonUtil
 import app.familygem.util.getSpouseRefs
+import app.familygem.util.sex
 import org.folg.gedcom.model.Family
 import org.folg.gedcom.model.SpouseRef
 
@@ -21,7 +22,7 @@ class FamilyActivity : DetailActivity() {
         setTitle(R.string.family)
         family = cast(Family::class.java) as Family
         placeSlug("FAM", family.id)
-        family.getSpouseRefs().forEach { placeMember(it, Relation.PARTNER) }
+        family.getSpouseRefs().forEach { placeMember(it, Relation.PARENT) }
         family.childRefs.forEach { placeMember(it, Relation.CHILD) }
         family.eventsFacts.forEach { place(writeEventTitle(family, it), it) }
         placeExtensions(family)
@@ -35,7 +36,7 @@ class FamilyActivity : DetailActivity() {
     private fun placeMember(spouseChildRef: SpouseRef, relation: Relation) {
         val person = spouseChildRef.getPerson(Global.gc) ?: return
         val personView = U.placePerson(
-            box, person, PersonUtil.writeRole(person, family, relation, true) + PersonUtil.writeLineage(person, family)
+            box, person, PersonUtil.writeRole(person, family, relation) + PersonUtil.writeLineage(person, family)
         )
         personView.setTag(R.id.tag_object, person) // For the context menu in DetailActivity
         if (relation == Relation.PARTNER) {

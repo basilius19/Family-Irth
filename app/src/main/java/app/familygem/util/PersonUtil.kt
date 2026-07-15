@@ -78,7 +78,8 @@ object PersonUtil {
     }
 
     @JvmStatic
-    fun writeRole(person: Person, family: Family?, relation: Relation, isFemale: Boolean): String {
+    fun writeRole(person: Person, family: Family?, relation: Relation): String {
+        val isFemale = person.sex.isFemale()
         return when (relation) {
             Relation.PARENT -> {
                 if (isFemale) Global.context.getString(R.string.mother)

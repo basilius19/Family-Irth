@@ -232,16 +232,20 @@ public class U {
      */
     public static boolean areMarried(Family family) {
         if (family != null) {
+            EventFact marr = null;
             for (EventFact eventFact : family.getEventsFacts()) {
                 String tag = eventFact.getTag();
                 if (tag.equals("MARR")) {
-                    String type = eventFact.getType();
-                    if (type == null || type.isEmpty() || type.equals("marriage")
-                            || type.equals("civil") || type.equals("religious") || type.equals("common law"))
-                        return true;
+                    marr = eventFact;
                 } else if (tag.equals("MARB") || tag.equals("MARC") || tag.equals("MARL") || tag.equals("MARS"))
                     return true;
             }
+            if (marr != null) {
+                String type = marr.getType();
+                return type == null || type.isEmpty() || type.equals("marriage")
+                        || type.equals("civil") || type.equals("religious") || type.equals("common law");
+            }
+            return true; // Set all couples as married if not specified otherwise
         }
         return false;
     }

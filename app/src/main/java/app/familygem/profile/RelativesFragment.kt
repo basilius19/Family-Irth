@@ -27,6 +27,7 @@ import app.familygem.util.Util
 import app.familygem.util.delete
 import app.familygem.util.getFamilyLabels
 import app.familygem.util.getSpouses
+import app.familygem.util.sex
 import org.folg.gedcom.model.Family
 import org.folg.gedcom.model.Person
 import java.util.Collections
@@ -248,7 +249,7 @@ class RelativesFragment : BaseFragment() {
     private fun placeCard(relative: Person, relation: Relation, family: Family, groupLayout: LinearLayout) {
         val personView = U.placePerson(
             groupLayout, relative,
-            PersonUtil.writeRole(relative, family, relation, false) + PersonUtil.writeLineage(relative, family)
+            PersonUtil.writeRole(relative, family, relation) + PersonUtil.writeLineage(relative, family)
         )
         personView.setOnClickListener { clickRelative(relative) }
         registerForContextMenu(personView)
