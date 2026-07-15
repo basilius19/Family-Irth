@@ -232,7 +232,7 @@
     <string name="residence">Residence</string>
     <string name="occupation">Occupation</string>
     <string name="death">Death</string>
-    <string name="living">Living</string>
+    <string name="living">Alive</string>
     <string name="burial">Burial</string>
     <string name="other">Other</string>
     <string name="note">Note</string>
@@ -516,6 +516,8 @@
     <string name="mahjub_by_descendants">Excluded by descendants</string>
     <string name="mahjub_by_ascendants_descendants">Excluded by ascendants or descendants</string>
     <string name="mahjub_by_exclusion_rules">Excluded by rules of inheritance</string>
+    <string name="liberator_explanation">Inherits because of Al-Walaa (the bond of manumission)</string>
+    <string name="liberator_agnate">Inherits as a male agnate (\'Asaba) of the liberator</string>
     <string name="excluded_by_religion">Excluded due to difference in religion</string>
     <string name="excluded_by_slavery">Excluded due to slavery</string>
     <string name="deceased_not_muslim">The deceased is not Muslim, inheritance cannot be calculated according to these rules.</string>
@@ -554,7 +556,7 @@
     <string name="pregnant">Pregnant</string>
     <string name="disappeared">Disappeared</string>
     <string name="hermaphrodite">Herma</string>
-    <string name="life_status">Status</string>
+    <string name="life_status">Life status</string>
     <string name="script_generic">Generic script…</string>
     <string name="filter_by">Filter by</string>
     <string name="set_to">Set to</string>

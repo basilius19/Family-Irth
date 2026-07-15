@@ -396,6 +396,8 @@ class InheritanceFragment : BaseFragment() {
             "daughter_1_2" -> R.string.daughter_1_2
             "ibn_mubarak" -> R.string.ibn_mubarak
             "akh_mubarak" -> R.string.akh_mubarak
+            "liberator_explanation" -> R.string.liberator_explanation
+            "liberator_agnate" -> R.string.liberator_agnate
             "fardan_wa_raddan", "spouse_fardan_wa_raddan" -> R.string.fardan_wa_raddan
             else -> 0
         }

@@ -592,9 +592,10 @@ class InheritanceCalculator(val gedcom: Gedcom) {
                 val liberatorId = if (liberatorRef.startsWith("@")) liberatorRef.substring(1, liberatorRef.length - 1) else liberatorRef
                 val liberator = gedcom.getPerson(liberatorId)
                 if (liberator != null && liberator.id !in processedLiberators) {
-                    val heirPerson = findLivingLiberatorHeir(liberator, processedLiberators + deceased.id)
-                    if (heirPerson != null) {
-                        addHeir(heirPerson, HeirRole.LIBERATOR, 0)
+                    val heirsOfLiberator = findLivingLiberatorHeirsWithDetails(liberator, processedLiberators + deceased.id)
+                    heirsOfLiberator.forEach { (heirPerson, isAgnate) ->
+                        val h = addHeir(heirPerson, HeirRole.LIBERATOR, 0)
+                        h?.explanation = if (isAgnate) "liberator_agnate" else "liberator_explanation"
                     }
                 }
             }
@@ -603,16 +604,58 @@ class InheritanceCalculator(val gedcom: Gedcom) {
         return heirs
     }
 
-    private fun findLivingLiberatorHeir(liberator: Person, processedLiberators: Set<String>): Person? {
-        if (!U.isDead(liberator) && isMuslim(liberator) && !isSlave(liberator)) return liberator
+    private fun findLivingLiberatorHeirsWithDetails(liberator: Person, processedLiberators: Set<String>): List<Pair<Person, Boolean>> {
+        if (!U.isDead(liberator) && isMuslim(liberator) && !isSlave(liberator)) return listOf(Pair(liberator, false))
 
-        // If liberator is dead, his male 'asaba inherit.
+        // If liberator is dead, his male 'asaba binafsihi inherit.
         val heirs = identifyAllHeirs(liberator, processedLiberators)
-        val priorityAgnates = findPriorityAsabahHeirs(heirs)
+        val hasChildren = heirs.any { (it.role == HeirRole.SON || it.role == HeirRole.DAUGHTER || it.role == HeirRole.SON_DESCENDANT) && !it.isMahjub }
+        applyExclusionRules(heirs, hasChildren)
+        assignFixedShares(heirs, hasChildren, false)
         
-        // Only male agnates (asaba binafsihi) can inherit walaa
-        // Filter those who are already identified as agnates in the liberator's own inheritance
-        return priorityAgnates.find { it.gender == "M" && !it.isMahjub }?.person
+        return findPriorityMaleAgnates(heirs).map { Pair(it.person, true) }
+    }
+
+    private fun findPriorityMaleAgnates(heirs: List<Heir>): List<Heir> {
+        val aliveAsabah = heirs.filter { !it.isMahjub && it.isAsabah && (it.gender == "M" || it.role == HeirRole.LIBERATOR) }
+        if (aliveAsabah.isEmpty()) return emptyList()
+
+        val priorityGroups = listOf(
+            HeirRole.SON, HeirRole.SON_DESCENDANT,
+            HeirRole.FATHER, HeirRole.PATERNAL_GRANDFATHER,
+            HeirRole.FULL_BROTHER, HeirRole.CONSANGUINE_BROTHER,
+            HeirRole.BROTHER_DESCENDANT, HeirRole.PATERNAL_UNCLE, HeirRole.PATERNAL_UNCLE_DESCENDANT,
+            HeirRole.LIBERATOR
+        )
+
+        val sonDescendants = aliveAsabah.filter { it.role == HeirRole.SON_DESCENDANT }
+        val minSonDist = sonDescendants.minOfOrNull { it.distance }
+        val broDescendants = aliveAsabah.filter { it.role == HeirRole.BROTHER_DESCENDANT }
+        val minBroDist = broDescendants.minOfOrNull { it.distance }
+        val uncles = aliveAsabah.filter { it.role == HeirRole.PATERNAL_UNCLE }
+        val minUncleDist = uncles.minOfOrNull { it.distance }
+        val cousinDescendants = aliveAsabah.filter { it.role == HeirRole.PATERNAL_UNCLE_DESCENDANT }
+        val minCousinDist = cousinDescendants.minOfOrNull { it.distance }
+
+        for (role in priorityGroups) {
+            val group = aliveAsabah.filter { h ->
+                when (role) {
+                    HeirRole.SON -> h.role == HeirRole.SON
+                    HeirRole.SON_DESCENDANT -> h.role == HeirRole.SON_DESCENDANT && h.distance == minSonDist
+                    HeirRole.FATHER -> h.role == HeirRole.FATHER
+                    HeirRole.PATERNAL_GRANDFATHER -> h.role == HeirRole.PATERNAL_GRANDFATHER && h.distance == (aliveAsabah.filter { it.role == HeirRole.PATERNAL_GRANDFATHER }.minOfOrNull { it.distance } ?: 0)
+                    HeirRole.FULL_BROTHER -> h.role == HeirRole.FULL_BROTHER
+                    HeirRole.CONSANGUINE_BROTHER -> h.role == HeirRole.CONSANGUINE_BROTHER
+                    HeirRole.BROTHER_DESCENDANT -> h.role == HeirRole.BROTHER_DESCENDANT && h.distance == minBroDist && h.isFull == (broDescendants.filter { it.distance == minBroDist }.any { it.isFull } && h.isFull)
+                    HeirRole.PATERNAL_UNCLE -> h.role == HeirRole.PATERNAL_UNCLE && h.distance == minUncleDist && h.isFull == (uncles.filter { it.distance == minUncleDist }.any { it.isFull } && h.isFull)
+                    HeirRole.PATERNAL_UNCLE_DESCENDANT -> h.role == HeirRole.PATERNAL_UNCLE_DESCENDANT && h.distance == minCousinDist && h.isFull == (cousinDescendants.filter { it.distance == minCousinDist }.any { it.isFull } && h.isFull)
+                    HeirRole.LIBERATOR -> h.role == HeirRole.LIBERATOR
+                    else -> false
+                }
+            }
+            if (group.isNotEmpty()) return group
+        }
+        return emptyList()
     }
 
     private fun applyExclusionRules(heirs: List<Heir>, hasChildren: Boolean) {
@@ -845,6 +888,9 @@ class InheritanceCalculator(val gedcom: Gedcom) {
                     if (hasMaleDesc) h.share = Fraction(1, 6)
                     else if (hasChildren) { h.share = Fraction(1, 6); h.isAsabah = true }
                     else h.isAsabah = true
+                }
+                HeirRole.LIBERATOR -> {
+                    h.isAsabah = true
                 }
                 else -> { if (getPersonSex(h.person) == "M") h.isAsabah = true }
             }

@@ -1,5 +1,6 @@
 package app.familygem.profile
 
+import android.app.Activity
 import android.content.DialogInterface
 import android.content.Intent
 import android.view.ContextMenu
@@ -9,19 +10,25 @@ import android.view.View
 import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AlertDialog
 import androidx.core.content.ContextCompat
 import androidx.core.view.isVisible
+import app.familygem.constant.Choice
 import app.familygem.Global
+import app.familygem.main.MainActivity
 import app.familygem.Memory
 import app.familygem.R
 import app.familygem.U
+import app.familygem.PersonEditorActivity
+import app.familygem.constant.Extra
 import app.familygem.detail.EventActivity
 import app.familygem.detail.ExtensionActivity
 import app.familygem.detail.NameActivity
 import app.familygem.util.ChangeUtil.placeChangeDate
 import app.familygem.util.FamilyUtil.updateSpouseRoles
 import app.familygem.util.NoteUtil
+import app.familygem.util.PersonUtil
 import app.familygem.util.TreeUtil
 import app.familygem.util.Util
 import app.familygem.util.sex
@@ -38,6 +45,21 @@ import org.folg.gedcom.model.SourceCitationContainer
 import java.util.Collections
 
 class FactsFragment : BaseFragment() {
+
+    private val choosePersonLauncher = registerForActivityResult(
+        ActivityResultContracts.StartActivityForResult()
+    ) { result ->
+        if (result.resultCode == Activity.RESULT_OK && result.data != null) {
+            val bondId = result.data?.getStringExtra(Extra.RELATIVE_ID)
+            if (bondId != null) {
+                val freedomValue = person.eventsFacts.find { it.tag == "_FREE" }?.value ?: "Free"
+                val tag = if (freedomValue.equals("mou3taq", true)) "_LIBERATOR" else "_MASTER"
+                PersonUtil.saveFact(person, tag, "@$bondId@")
+                TreeUtil.save(true, person)
+                refresh()
+            }
+        }
+    }
 
     override fun createContent() {
         if (prepareContent()) {
@@ -120,7 +142,7 @@ class FactsFragment : BaseFragment() {
                 }
                 "_FREE" -> {
                     val value = obj.value ?: "Free"
-                    var statusText = when {
+                    textView.text = when {
                         value.equals("raqeeq", true) -> getString(R.string.raqeeq)
                         value.equals("amat", true) -> getString(R.string.amat)
                         value.equals("oum al-walad", true) -> getString(R.string.oum_al_walad)
@@ -128,19 +150,6 @@ class FactsFragment : BaseFragment() {
                         value.equals("slave", true) -> getString(R.string.slave)
                         else -> getString(R.string.free)
                     }
-
-                    if (!value.equals("free", true)) {
-                        val bondTag = if (value.equals("mou3taq", true)) "_LIBERATOR" else "_MASTER"
-                        val bondFact = person.eventsFacts.find { it.tag == bondTag }
-                        var bondId = bondFact?.value
-                        if (bondId != null) {
-                            if (bondId.startsWith("@")) bondId = bondId.substring(1, bondId.length - 1)
-                            val bondPerson = Global.gc.getPerson(bondId)
-                            val bondName = if (bondPerson != null) U.properName(bondPerson) else bondId
-                            statusText += ": $bondName"
-                        }
-                    }
-                    textView.text = statusText
                     textView.isVisible = true
                     iconView.setImageResource(when {
                         value.equals("oum al-walad", true) -> R.drawable.ic_freedom_oum_al_walad
@@ -149,6 +158,57 @@ class FactsFragment : BaseFragment() {
                         else -> R.drawable.ic_freedom_free
                     })
                     iconView.isVisible = true
+
+                    if (!value.equals("free", true)) {
+                        val bondTag = if (value.equals("mou3taq", true)) "_LIBERATOR" else "_MASTER"
+                        val bondFact = person.eventsFacts.find { it.tag == bondTag }
+                        var bondId = bondFact?.value
+                        val bondName = if (bondId != null) {
+                            if (bondId.startsWith("@")) bondId = bondId.substring(1, bondId.length - 1)
+                            val bondPerson = Global.gc.getPerson(bondId)
+                            if (bondPerson != null) U.properName(bondPerson) else bondId
+                        } else {
+                            getString(R.string.unknown)
+                        }
+
+                        val otherLayout = eventView.findViewById<LinearLayout>(R.id.profileFact_other)
+                        val bondLabel = if (bondTag == "_MASTER") getString(R.string.master) else getString(R.string.liberator)
+
+                        val bondView = LinearLayout(context)
+                        bondView.orientation = LinearLayout.HORIZONTAL
+                        bondView.setBackgroundResource(R.drawable.slug_background)
+                        bondView.setPadding(U.dpToPx(8f), U.dpToPx(4f), U.dpToPx(4f), U.dpToPx(4f))
+
+                        val bondText = TextView(context)
+                        bondText.text = "$bondLabel: $bondName"
+                        bondText.setTextColor(ContextCompat.getColor(requireContext(), R.color.primary))
+                        bondView.addView(bondText)
+
+                        if (bondFact?.value != null) {
+                            val deleteView = ImageView(context)
+                            deleteView.setImageResource(R.drawable.ex)
+                            deleteView.setPadding(U.dpToPx(8f), 0, U.dpToPx(4f), 0)
+                            val iconParams = LinearLayout.LayoutParams(U.dpToPx(24f), U.dpToPx(24f))
+                            deleteView.layoutParams = iconParams
+                            deleteView.setOnClickListener {
+                                PersonUtil.saveFact(person, bondTag, null)
+                                TreeUtil.save(true, person)
+                                refresh()
+                            }
+                            bondView.addView(deleteView)
+                        }
+
+                        val params = LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT)
+                        params.setMargins(0, U.dpToPx(4f), 0, 0)
+                        bondView.layoutParams = params
+
+                        bondText.setOnClickListener {
+                            val pickIntent = Intent(context, MainActivity::class.java)
+                            pickIntent.putExtra(Choice.PERSON, true)
+                            choosePersonLauncher.launch(pickIntent)
+                        }
+                        otherLayout.addView(bondView)
+                    }
                 }
                 "_PREG" -> {
                     val isPreg = "Y" == obj.value
@@ -192,6 +252,32 @@ class FactsFragment : BaseFragment() {
                     })
                     iconView.isVisible = true
                 }
+                "_MASTER" -> {
+                    var bondId = obj.value
+                    if (bondId != null) {
+                        if (bondId.startsWith("@")) bondId = bondId.substring(1, bondId.length - 1)
+                        val bondPerson = Global.gc.getPerson(bondId)
+                        textView.text = if (bondPerson != null) U.properName(bondPerson) else bondId
+                    } else {
+                        textView.text = ""
+                    }
+                    textView.isVisible = true
+                    iconView.setImageResource(R.drawable.ic_freedom_slave)
+                    iconView.isVisible = true
+                }
+                "_LIBERATOR" -> {
+                    var bondId = obj.value
+                    if (bondId != null) {
+                        if (bondId.startsWith("@")) bondId = bondId.substring(1, bondId.length - 1)
+                        val bondPerson = Global.gc.getPerson(bondId)
+                        textView.text = if (bondPerson != null) U.properName(bondPerson) else bondId
+                    } else {
+                        textView.text = ""
+                    }
+                    textView.isVisible = true
+                    iconView.setImageResource(R.drawable.ic_freedom_mou3taq)
+                    iconView.isVisible = true
+                }
             }
         }
 
@@ -232,26 +318,44 @@ class FactsFragment : BaseFragment() {
             if (customTags.contains(obj.tag)) {
                 when (obj.tag) {
                     "STATUS" -> {
-                        eventView.setOnClickListener {
-                            val isDead = U.isDead(person)
-                            val isDisa = person.eventsFacts.any { it.tag == "_DISA" && it.value == "Y" }
+                        val statusOptions = arrayOf(getString(R.string.living), getString(R.string.dead), getString(R.string.disappeared))
+                        val isDead = U.isDead(person)
+                        val isDisa = person.eventsFacts.any { it.tag == "_DISA" && it.value == "Y" }
+                        val selected = when {
+                            isDead -> 1
+                            isDisa -> 2
+                            else -> 0
+                        }
 
-                            // Cycle: Living -> Dead -> Disappeared -> Living
-                            if (!isDead && !isDisa) { // Living -> Dead
-                                val death = EventFact()
-                                death.tag = "DEAT"
-                                person.addEventFact(death)
-                            } else if (isDead) { // Dead -> Disappeared
-                                person.eventsFacts.removeAll { it.tag == "DEAT" || it.tag == "BURI" }
-                                val disa = EventFact()
-                                disa.tag = "_DISA"
-                                disa.value = "Y"
-                                person.addEventFact(disa)
-                            } else { // Disappeared -> Living
-                                person.eventsFacts.removeAll { it.tag == "_DISA" }
-                            }
-                            TreeUtil.save(true, person)
-                            refresh()
+                        eventView.setOnClickListener {
+                            AlertDialog.Builder(requireContext())
+                                .setSingleChoiceItems(statusOptions, selected) { dialog, which ->
+                                    when (which) {
+                                        0 -> { // Living
+                                            person.eventsFacts.removeAll { it.tag == "DEAT" || it.tag == "BURI" || it.tag == "_DISA" }
+                                        }
+                                        1 -> { // Dead
+                                            person.eventsFacts.removeAll { it.tag == "_DISA" }
+                                            if (!U.isDead(person)) {
+                                                val death = EventFact()
+                                                death.tag = "DEAT"
+                                                person.addEventFact(death)
+                                            }
+                                        }
+                                        2 -> { // Disappeared
+                                            person.eventsFacts.removeAll { it.tag == "DEAT" || it.tag == "BURI" }
+                                            if (!person.eventsFacts.any { it.tag == "_DISA" }) {
+                                                val disa = EventFact()
+                                                disa.tag = "_DISA"
+                                                disa.value = "Y"
+                                                person.addEventFact(disa)
+                                            }
+                                        }
+                                    }
+                                    dialog.dismiss()
+                                    TreeUtil.save(true, person)
+                                    refresh()
+                                }.show()
                         }
                     }
                     "SEX" -> {
@@ -297,24 +401,32 @@ class FactsFragment : BaseFragment() {
                         }
                     }
                     "_FREE" -> {
+                        val isFemale = person.sex.isFemale()
+                        val freedomOptions = if (isFemale) {
+                            listOf("Free", "Amat", "Oum al-walad", "Mou3taq")
+                        } else {
+                            listOf("Free", "Raqeeq", "Mou3taq")
+                        }
+                        val labels = freedomOptions.map { opt ->
+                            when {
+                                opt == "Free" -> getString(R.string.free)
+                                opt == "Amat" -> getString(R.string.amat)
+                                opt == "Oum al-walad" -> getString(R.string.oum_al_walad)
+                                opt == "Mou3taq" -> if (isFemale) getString(R.string.mou3taqa) else getString(R.string.mou3taq)
+                                opt == "Raqeeq" -> getString(R.string.raqeeq)
+                                else -> opt
+                            }
+                        }.toTypedArray()
+
+                        val current = obj.value ?: "Free"
+                        val selected = freedomOptions.indexOfFirst { it.equals(current, true) }.let { if (it == -1) 0 else it }
+
                         eventView.setOnClickListener {
-                            val isFemale = person.sex.isFemale()
-                            val freedomOptions = if (isFemale) {
-                                listOf("Free", "Amat", "Oum al-walad", "Mou3taq")
-                            } else {
-                                listOf("Free", "Raqeeq", "Mou3taq")
-                            }
-                            val current = obj.value ?: "Free"
-                            var nextIndex = freedomOptions.indexOfFirst { it.equals(current, true) } + 1
-                            if (nextIndex <= 0 || nextIndex >= freedomOptions.size) nextIndex = 0
-
-                            val next = freedomOptions[nextIndex]
-                            updateFact(obj, next)
-
-                            if (next == "Free") {
-                                person.eventsFacts.removeAll { it.tag == "_MASTER" || it.tag == "_LIBERATOR" }
-                                TreeUtil.save(true, person)
-                            }
+                            AlertDialog.Builder(requireContext())
+                                .setSingleChoiceItems(labels, selected) { dialog, which ->
+                                    updateFact(obj, freedomOptions[which])
+                                    dialog.dismiss()
+                                }.show()
                         }
                     }
                     "_PREG" -> {
@@ -323,6 +435,9 @@ class FactsFragment : BaseFragment() {
                                 updateFact(obj, if ("Y" == obj.value) "N" else "Y")
                             }
                         }
+                    }
+                    "_MASTER", "_LIBERATOR" -> {
+                        // Lines removed, logic handled in _FREE
                     }
                 }
             } else { // All other events
@@ -358,13 +473,26 @@ class FactsFragment : BaseFragment() {
                 menu.add(0, 203, 0, R.string.delete)
             }
             is EventFact -> {
+                val fact = pieceObject as EventFact
+                val customTags = listOf("STATUS", "RELI", "_FREE", "SEX", "_PREG")
                 if (view.findViewById<View>(R.id.profileFact_text).isVisible)
                     menu.add(0, 210, 0, R.string.copy)
-                if (person.eventsFacts.indexOf(pieceObject) > 0)
-                    menu.add(0, 211, 0, R.string.move_up)
-                if (person.eventsFacts.indexOf(pieceObject) < person.eventsFacts.size - 1)
-                    menu.add(0, 212, 0, R.string.move_down)
-                menu.add(0, 213, 0, R.string.delete)
+                
+                if (fact.tag == "_FREE") {
+                    menu.add(0, 214, 0, R.string.freedom) // Item to change status
+                }
+
+                if (!customTags.contains(fact.tag)) {
+                    if (person.eventsFacts.indexOf(pieceObject) > 0)
+                        menu.add(0, 211, 0, R.string.move_up)
+                    if (person.eventsFacts.indexOf(pieceObject) < person.eventsFacts.size - 1)
+                        menu.add(0, 212, 0, R.string.move_down)
+                    menu.add(0, 213, 0, R.string.delete)
+                } else if (fact.tag == "_MASTER" || fact.tag == "_LIBERATOR") {
+                    if (fact.value != null) {
+                        menu.add(0, 213, 0, R.string.delete)
+                    }
+                }
             }
             is GedcomTag -> {
                 menu.add(0, 220, 0, R.string.copy)
@@ -418,8 +546,51 @@ class FactsFragment : BaseFragment() {
             211 -> swapEvents(-1)
             212 -> swapEvents(1)
             213 -> return confirmDelete {
-                person.eventsFacts.remove(pieceObject)
+                val fact = pieceObject as EventFact
+                val customTags = listOf("STATUS", "RELI", "_FREE", "SEX", "_PREG")
+                if (customTags.contains(fact.tag)) {
+                    fact.value = null
+                    if (fact.tag == "RELI") fact.value = "Islam"
+                    if (fact.tag == "_FREE") fact.value = "Free"
+                    if (fact.tag == "SEX") fact.value = "U"
+                    if (fact.tag == "_FREE") {
+                        person.eventsFacts.removeAll { it.tag == "_MASTER" || it.tag == "_LIBERATOR" }
+                    }
+                } else {
+                    person.eventsFacts.remove(pieceObject)
+                }
                 Memory.setInstanceAndAllSubsequentToNull(pieceObject)
+                TreeUtil.save(true, person)
+                refresh()
+            }
+            214 -> { // Change Freedom Status
+                val fact = pieceObject as EventFact
+                val isFemale = person.sex.isFemale()
+                val freedomOptions = if (isFemale) {
+                    listOf("Free", "Amat", "Oum al-walad", "Mou3taq")
+                } else {
+                    listOf("Free", "Raqeeq", "Mou3taq")
+                }
+                val labels = freedomOptions.map { opt ->
+                    when {
+                        opt == "Free" -> getString(R.string.free)
+                        opt == "Amat" -> getString(R.string.amat)
+                        opt == "Oum al-walad" -> getString(R.string.oum_al_walad)
+                        opt == "Mou3taq" -> if (isFemale) getString(R.string.mou3taqa) else getString(R.string.mou3taq)
+                        opt == "Raqeeq" -> getString(R.string.raqeeq)
+                        else -> opt
+                    }
+                }.toTypedArray()
+
+                val current = fact.value ?: "Free"
+                val selected = freedomOptions.indexOfFirst { it.equals(current, true) }.let { if (it == -1) 0 else it }
+
+                AlertDialog.Builder(requireContext())
+                    .setSingleChoiceItems(labels, selected) { dialog, which ->
+                        updateFact(fact, freedomOptions[which])
+                        dialog.dismiss()
+                    }.show()
+                return true
             }
             221 -> return confirmDelete { U.deleteExtension(pieceObject as GedcomTag, person, pieceView) }
             225 -> {

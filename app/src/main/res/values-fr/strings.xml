@@ -457,6 +457,8 @@
     <string name="mahjub_by_descendants">Exclu par les descendants</string>
     <string name="mahjub_by_ascendants_descendants">Exclu par les ascendants ou descendants</string>
     <string name="mahjub_by_exclusion_rules">Exclu par les règles de succession</string>
+    <string name="liberator_explanation">Hérite par Al-Wala\' (le lien de l\'affranchissement)</string>
+    <string name="liberator_agnate">Hérite en tant qu\'asaba (parent masculin) de l\'affranchisseur</string>
     <string name="excluded_by_religion">Exclu en raison de la différence de religion</string>
     <string name="excluded_by_slavery">Exclu en raison de l\'esclavage</string>
     <string name="deceased_not_muslim">Le défunt n\'est pas musulman, l\'héritage ne peut pas être calculé selon ces règles.</string>
@@ -495,7 +497,7 @@
     <string name="pregnant">Enceinte</string>
     <string name="disappeared">Disparu</string>
     <string name="hermaphrodite">Herma</string>
-    <string name="life_status">État</string>
+    <string name="life_status">État de vie</string>
     <string name="display_icon_bar">Affichage de la barre</string>
     <string name="interactive_icon_bar">Interactivité de la barre</string>
     <string name="show_inheritance">Afficher l\'héritage</string>

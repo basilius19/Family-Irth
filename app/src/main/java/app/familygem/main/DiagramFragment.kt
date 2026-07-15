@@ -609,12 +609,6 @@ class DiagramFragment : BaseFragment(R.layout.diagram_fragment) {
                         val next = freedomOptions[nextIndex]
                         PersonUtil.saveFact(person, "_FREE", next)
 
-                        // Clear bond if switching to Free
-                        if (next == "Free") {
-                            PersonUtil.saveFact(person, "_MASTER", null)
-                            PersonUtil.saveFact(person, "_LIBERATOR", null)
-                        }
-
                         TreeUtil.save(true, person)
                         updateIcons()
                         refreshInheritance()
@@ -949,6 +943,8 @@ class DiagramFragment : BaseFragment(R.layout.diagram_fragment) {
             }
             for (node in currentGraph.personNodes) {
                 val person = node.person ?: continue
+                val freedom = person.eventsFacts.find { it.tag == "_FREE" }?.value ?: "Free"
+                if (freedom.equals("Free", true)) continue
                 val masterFact = person.eventsFacts.find { it.tag == "_MASTER" || it.tag == "_LIBERATOR" } ?: continue
                 var masterId = masterFact.value ?: continue
                 if (masterId.startsWith("@")) masterId = masterId.substring(1, masterId.length - 1)

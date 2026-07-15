@@ -98,10 +98,10 @@ class MainActivity : AppCompatActivity(), NavigationView.OnNavigationItemSelecte
                     if (frontFragment is DiagramFragment) {
                         finish()
                     } else {
-                        if (manager.backStackEntryCount > 0) {
+                        if (manager.backStackEntryCount > 1) {
                             manager.popBackStack()
                         } else {
-                            showFragment(DiagramFragment())
+                            finish()
                         }
                     }
                 }

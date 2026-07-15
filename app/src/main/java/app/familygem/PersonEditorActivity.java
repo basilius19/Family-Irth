@@ -535,8 +535,11 @@ public class PersonEditorActivity extends BaseActivity {
         String bIdRef = bondId != null ? "@" + bondId + "@" : null;
         
         PersonUtil.saveFact(person, "_FREE", freedomValue);
-        PersonUtil.saveFact(person, "_MASTER", (freedomValue.equals("Raqeeq") || freedomValue.equals("Amat") || freedomValue.equals("Oum al-walad")) ? bIdRef : null);
-        PersonUtil.saveFact(person, "_LIBERATOR", (freedomValue.equals("Mou3taq")) ? bIdRef : null);
+        if (freedomValue.equals("Mou3taq")) {
+            PersonUtil.saveFact(person, "_LIBERATOR", bIdRef);
+        } else if (!freedomValue.equals("Free")) {
+            PersonUtil.saveFact(person, "_MASTER", bIdRef);
+        }
 
         PersonUtil.saveFact(person, "_PREG", (sexFemale.isChecked() && pregnantSwitch.isChecked()) ? "Y" : null);
         PersonUtil.saveFact(person, "_DISA", statusDisappeared.isChecked() ? "Y" : null);
