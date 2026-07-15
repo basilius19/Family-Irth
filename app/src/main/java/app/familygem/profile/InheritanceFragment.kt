@@ -245,6 +245,7 @@ class InheritanceFragment : BaseFragment() {
                 // Share label - Merged
                 var label = when (heirShare.label) {
                     "0" -> getString(R.string.mahjub)
+                    "gharib" -> getString(R.string.gharib)
                     "reste" -> getString(R.string.asabah)
                     "1/3 residue" -> if (Locale.getDefault().language == "fr") "1/3 du reste" else "1/3 " + getString(R.string.residue).lowercase()
                     "ibn_mubarak" -> getString(R.string.ibn_mubarak)
@@ -381,6 +382,7 @@ class InheritanceFragment : BaseFragment() {
             "mahjub_by_exclusion_rules" -> R.string.mahjub_by_exclusion_rules
             "excluded_by_religion" -> R.string.excluded_by_religion
             "excluded_by_slavery" -> R.string.excluded_by_slavery
+            "excluded_by_adoption" -> R.string.excluded_by_adoption
             "husband_with_children" -> R.string.husband_with_children
             "husband_no_children" -> R.string.husband_no_children
             "wife_with_children" -> R.string.wife_with_children

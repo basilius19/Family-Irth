@@ -418,6 +418,9 @@
     <string name="mahjub_by_ascendants_descendants">محجوب بالأصول أو الفروع</string>
     <string name="mahjub_by_exclusion_rules">محجوب بقواعد الحجب</string>
     <string name="excluded_by_religion">محروم بسبب اختلاف الدين</string>
+    <string name="excluded_by_slavery">محروم بسبب الرق</string>
+    <string name="excluded_by_adoption">محروم لأن التبني ليس صلة دم</string>
+    <string name="gharib">غريب</string>
     <string name="deceased_not_muslim">المتوفى غير مسلم، لا يمكن حساب الميراث وفق هذه القواعد.</string>
     <string name="husband_with_children">الربع لوجود فرع وارث</string>
     <string name="husband_no_children">النصف لعدم وجود فرع وارث</string>

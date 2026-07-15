@@ -520,6 +520,8 @@
     <string name="liberator_agnate">Inherits as a male agnate (\'Asaba) of the liberator</string>
     <string name="excluded_by_religion">Excluded due to difference in religion</string>
     <string name="excluded_by_slavery">Excluded due to slavery</string>
+    <string name="excluded_by_adoption">Excluded because adoption is not a blood relation</string>
+    <string name="gharib">Stranger</string>
     <string name="deceased_not_muslim">The deceased is not Muslim, inheritance cannot be calculated according to these rules.</string>
     <string name="deceased_is_slave">The deceased is a slave, inheritance cannot be calculated according to these rules.</string>
     <string name="husband_with_children">1/4 because there are children</string>
