@@ -482,6 +482,16 @@
     <string name="freedom">Liberté</string>
     <string name="free">Libre</string>
     <string name="slave">Esclave</string>
+    <string name="raqeeq">Raqeeq</string>
+    <string name="amat">Amat</string>
+    <string name="oum_al_walad">Oum al-walad</string>
+    <string name="mou3taq">Mou3taq</string>
+    <string name="mou3taqa">Mou3taqa</string>
+    <string name="master">Maître (Ar-Rabb)</string>
+    <string name="liberator">Libérateur (Mou\'tiq)</string>
+    <string name="add_master">Ajouter le maître</string>
+    <string name="add_liberator">Ajouter le libérateur</string>
+    <string name="al_walaa">Al-Walaa</string>
     <string name="pregnant">Enceinte</string>
     <string name="disappeared">Disparu</string>
     <string name="hermaphrodite">Herma</string>

@@ -21,6 +21,7 @@ import androidx.fragment.app.FragmentManager
 import app.familygem.Global
 import app.familygem.R
 import app.familygem.U
+import app.familygem.constant.Choice
 import app.familygem.constant.Extra
 import app.familygem.constant.Image
 import app.familygem.databinding.MainActivityBinding
@@ -108,7 +109,11 @@ class MainActivity : AppCompatActivity(), NavigationView.OnNavigationItemSelecte
         })
 
         if (savedInstanceState == null) {
-            showFragment(DiagramFragment())
+            if (intent.getBooleanExtra(Choice.PERSON, false)) {
+                showFragment(PersonsFragment())
+            } else {
+                showFragment(DiagramFragment())
+            }
         }
     }
 

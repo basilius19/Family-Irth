@@ -2,15 +2,26 @@ package app.familygem;
 
 import static app.familygem.Global.gc;
 
+import android.app.Activity;
 import android.content.Intent;
 import android.os.Bundle;
 import android.text.InputFilter;
 import android.view.View;
 import android.view.inputmethod.EditorInfo;
+import android.widget.AdapterView;
+import android.widget.ArrayAdapter;
+import android.widget.Button;
 import android.widget.EditText;
+import android.widget.ImageButton;
+import android.widget.LinearLayout;
 import android.widget.RadioButton;
 import android.widget.RadioGroup;
+import android.widget.Spinner;
+import android.widget.TextView;
+import android.widget.Toast;
 
+import androidx.activity.result.ActivityResultLauncher;
+import androidx.activity.result.contract.ActivityResultContracts;
 import androidx.appcompat.widget.SwitchCompat;
 
 import org.folg.gedcom.model.ChildRef;
@@ -28,9 +39,11 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 
+import app.familygem.constant.Choice;
 import app.familygem.constant.Extra;
 import app.familygem.constant.Gender;
 import app.familygem.constant.Relation;
+import app.familygem.main.MainActivity;
 import app.familygem.util.EventUtilKt;
 import app.familygem.util.FamilyUtil;
 import app.familygem.util.PersonUtil;
@@ -53,7 +66,13 @@ public class PersonEditorActivity extends BaseActivity {
     private int lastChecked;
     private RadioGroup religionGroup;
     private RadioButton religionIslam, religionChristianity, religionJudaism, religionOther;
-    private SwitchCompat slaveSwitch, pregnantSwitch;
+    private Spinner freedomSpinner;
+    private SwitchCompat pregnantSwitch;
+    private View bondLayout;
+    private TextView bondLabel, bondName;
+    private Button bondButton;
+    private ImageButton bondDelete;
+    private String bondId;
     private EditText birthDate;
     private DateEditorLayout birthDateEditor;
     private EditText birthPlace;
@@ -67,6 +86,9 @@ public class PersonEditorActivity extends BaseActivity {
     private boolean surnameBefore; // The given name comes after the surname, e.g. "/Simpson/ Homer"
     private String nameSuffix; // Last part of the name, not editable here
 
+    private List<String> currentFreedomOptions;
+    private String initialFreedomValue;
+
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
@@ -78,7 +100,7 @@ public class PersonEditorActivity extends BaseActivity {
         fromFamilyActivity = intent.getBooleanExtra(Extra.FROM_FAMILY, false);
         nameSuffix = "";
 
-        bar.setTitle(R.string.person); // TODO: title could be more sophisticated
+        bar.setTitle(R.string.person);
 
         givenNameView = findViewById(R.id.editor_name);
         surnameView = findViewById(R.id.editor_surname);
@@ -102,9 +124,56 @@ public class PersonEditorActivity extends BaseActivity {
         religionChristianity = findViewById(R.id.editor_religion_christianity);
         religionJudaism = findViewById(R.id.editor_religion_judaism);
         religionOther = findViewById(R.id.editor_religion_other);
-        slaveSwitch = findViewById(R.id.editor_slave);
+        freedomSpinner = findViewById(R.id.editor_freedomSpinner);
         pregnantSwitch = findViewById(R.id.editor_pregnant);
         sexHermaphrodite = findViewById(R.id.editor_sex4);
+
+        bondLayout = findViewById(R.id.editor_bond);
+        bondLabel = findViewById(R.id.editor_bondLabel);
+        bondName = findViewById(R.id.editor_bondName);
+        bondButton = findViewById(R.id.editor_bondButton);
+        bondDelete = findViewById(R.id.editor_bondDelete);
+
+        updateFreedomSpinner();
+
+        freedomSpinner.setOnItemSelectedListener(new AdapterView.OnItemSelectedListener() {
+            @Override
+            public void onItemSelected(AdapterView<?> parent, View view, int position, long id) {
+                String selected = currentFreedomOptions.get(position);
+                if (selected.equals(getString(R.string.free))) {
+                    bondLayout.setVisibility(View.GONE);
+                } else {
+                    bondLayout.setVisibility(View.VISIBLE);
+                    if (selected.equals(getString(R.string.mou3taq)) || selected.equals(getString(R.string.mou3taqa))) {
+                        bondLabel.setText(R.string.liberator);
+                        bondButton.setText(bondId == null ? getString(R.string.add_liberator) : getString(R.string.modify));
+                    } else {
+                        bondLabel.setText(R.string.master);
+                        bondButton.setText(bondId == null ? getString(R.string.add_master) : getString(R.string.modify));
+                    }
+                }
+            }
+            @Override
+            public void onNothingSelected(AdapterView<?> parent) {}
+        });
+
+        bondButton.setOnClickListener(v -> {
+            Intent pickIntent = new Intent(this, MainActivity.class);
+            pickIntent.putExtra(Choice.PERSON, true);
+            choosePersonLauncher.launch(pickIntent);
+        });
+
+        bondDelete.setOnClickListener(v -> {
+            bondId = null;
+            bondName.setText("");
+            bondDelete.setVisibility(View.GONE);
+            String selected = (String) freedomSpinner.getSelectedItem();
+            if (selected.equals(getString(R.string.mou3taq)) || selected.equals(getString(R.string.mou3taqa))) {
+                bondButton.setText(R.string.add_liberator);
+            } else {
+                bondButton.setText(R.string.add_master);
+            }
+        });
 
         // Forbidden "/" character in name
         InputFilter[] filters = new InputFilter[]{(source, start, end, dest, dstart, dend) -> {
@@ -129,6 +198,7 @@ public class PersonEditorActivity extends BaseActivity {
                 lastChecked = checked;
                 pregnantSwitch.setEnabled(checked == R.id.editor_sex2);
                 if (checked != R.id.editor_sex2) pregnantSwitch.setChecked(false);
+                updateFreedomSpinner();
             });
         });
 
@@ -152,24 +222,70 @@ public class PersonEditorActivity extends BaseActivity {
         if (TreeUtil.INSTANCE.isGlobalGedcomOk(this::populateFields)) populateFields();
     }
 
+    private void updateFreedomSpinner() {
+        boolean isFemale = sexFemale.isChecked();
+        currentFreedomOptions = new ArrayList<>();
+        currentFreedomOptions.add(getString(R.string.free));
+        if (isFemale) {
+            currentFreedomOptions.add(getString(R.string.amat));
+            currentFreedomOptions.add(getString(R.string.oum_al_walad));
+            currentFreedomOptions.add(getString(R.string.mou3taqa));
+        } else {
+            currentFreedomOptions.add(getString(R.string.raqeeq));
+            currentFreedomOptions.add(getString(R.string.mou3taq));
+        }
+
+        ArrayAdapter<String> adapter = new ArrayAdapter<>(this, android.R.layout.simple_spinner_item, currentFreedomOptions);
+        adapter.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item);
+        freedomSpinner.setAdapter(adapter);
+
+        // Try to restore previous selection or set initial
+        if (initialFreedomValue != null) {
+            String valToMatch = initialFreedomValue;
+            if (valToMatch.equalsIgnoreCase("Slave")) valToMatch = isFemale ? "Amat" : "Raqeeq";
+            if (valToMatch.equalsIgnoreCase("Mou3taq") && isFemale) valToMatch = "Mou3taqa";
+            
+            int index = -1;
+            for (int i = 0; i < currentFreedomOptions.size(); i++) {
+                if (currentFreedomOptions.get(i).equalsIgnoreCase(valToMatch)) {
+                    index = i;
+                    break;
+                }
+            }
+            if (index != -1) freedomSpinner.setSelection(index);
+        }
+    }
+
+    ActivityResultLauncher<Intent> choosePersonLauncher = registerForActivityResult(
+            new ActivityResultContracts.StartActivityForResult(),
+            result -> {
+                if (result.getResultCode() == Activity.RESULT_OK && result.getData() != null) {
+                    bondId = result.getData().getStringExtra(Extra.RELATIVE_ID);
+                    Person master = gc.getPerson(bondId);
+                    if (master != null) {
+                        bondName.setText(U.properName(master));
+                        bondDelete.setVisibility(View.VISIBLE);
+                        bondButton.setText(R.string.modify);
+                    }
+                }
+            }
+    );
+
     private void populateFields() {
-        // New person in kinship relationship
         if (relation != null) {
             person = new Person();
             Person pivot = gc.getPerson(personId);
             String surname = null;
-            // Sibling's surname
             if (relation == Relation.SIBLING) {
                 surname = U.surname(pivot);
-            } // Father's surname
-            else if (relation == Relation.CHILD) {
-                if (fromFamilyActivity) { // Child from FamilyActivity
+            } else if (relation == Relation.CHILD) {
+                if (fromFamilyActivity) {
                     Family fam = gc.getFamily(familyId);
                     if (!fam.getHusbands(gc).isEmpty())
                         surname = U.surname(fam.getHusbands(gc).get(0));
                     else if (!fam.getChildren(gc).isEmpty())
                         surname = U.surname(fam.getChildren(gc).get(0));
-                } else { // Child from DiagramFragment or ProfileActivity
+                } else {
                     if (Gender.isMale(pivot))
                         surname = U.surname(pivot);
                     else if (familyId != null) {
@@ -180,23 +296,18 @@ public class PersonEditorActivity extends BaseActivity {
                 }
             }
             surnameView.setText(surname);
-            // Defaults
             religionIslam.setChecked(true);
-            slaveSwitch.setChecked(false);
+            initialFreedomValue = "Free";
+            updateFreedomSpinner();
             statusLiving.setChecked(true);
-        } else if (personId == null) { // New unrelated person
+        } else if (personId == null) {
             person = new Person();
-            // Defaults
             religionIslam.setChecked(true);
-            slaveSwitch.setChecked(false);
+            initialFreedomValue = "Free";
+            updateFreedomSpinner();
             statusLiving.setChecked(true);
-        } else { // Gets the data of an existing person to edit them
+        } else {
             person = gc.getPerson(personId);
-            // Defaults
-            religionIslam.setChecked(true);
-            slaveSwitch.setChecked(false);
-            statusLiving.setChecked(true);
-            // Given name and surname
             if (!person.getNames().isEmpty()) {
                 String givenName = "";
                 String surname = "";
@@ -204,11 +315,11 @@ public class PersonEditorActivity extends BaseActivity {
                 String value = name.getValue();
                 if (value != null) {
                     value = value.trim();
-                    if (value.indexOf('/') < value.lastIndexOf('/')) { // There is a surname between two "/"
+                    if (value.indexOf('/') < value.lastIndexOf('/')) {
                         if (value.indexOf('/') > 0) givenName = value.substring(0, value.indexOf('/')).trim();
                         surname = value.substring(value.indexOf('/') + 1, value.lastIndexOf('/')).trim();
                         nameSuffix = value.substring(value.lastIndexOf('/') + 1).trim();
-                        if (givenName.isEmpty() && !nameSuffix.isEmpty()) { // Given name is after surname
+                        if (givenName.isEmpty() && !nameSuffix.isEmpty()) {
                             givenName = nameSuffix;
                             surnameBefore = true;
                         }
@@ -228,59 +339,34 @@ public class PersonEditorActivity extends BaseActivity {
                 givenNameView.setText(givenName);
                 surnameView.setText(surname);
             }
-            // Sex
             switch (Gender.getGender(person)) {
-                case MALE:
-                    sexMale.setChecked(true);
-                    break;
-                case FEMALE:
-                    sexFemale.setChecked(true);
-                    break;
-                case UNKNOWN:
-                    sexUnknown.setChecked(true);
-                    break;
+                case MALE: sexMale.setChecked(true); break;
+                case FEMALE: sexFemale.setChecked(true); break;
+                case UNKNOWN: sexUnknown.setChecked(true); break;
                 case OTHER:
-                    if ("H".equals(PersonUtilKt.getSex(person).getValue())) {
-                        sexHermaphrodite.setChecked(true);
-                    } else {
-                        sexUnknown.setChecked(true);
-                    }
+                    if ("H".equals(PersonUtilKt.getSex(person).getValue())) sexHermaphrodite.setChecked(true);
+                    else sexUnknown.setChecked(true);
                     break;
-                default:
-                    sexUnknown.setChecked(true);
+                default: sexUnknown.setChecked(true);
             }
             lastChecked = radioGroup.getCheckedRadioButtonId();
 
-            // Migration from legacy _HERM fact
-            for (EventFact fact : person.getEventsFacts()) {
-                if ("_HERM".equals(fact.getTag()) && "Y".equals(fact.getValue())) {
-                    sexHermaphrodite.setChecked(true);
-                    break;
-                }
-            }
-            // Birth
             for (EventFact fact : person.getEventsFacts()) {
                 if (fact.getTag().equals("BIRT")) {
-                    if (fact.getDate() != null)
-                        birthDate.setText(fact.getDate().trim());
-                    if (fact.getPlace() != null)
-                        birthPlace.setText(fact.getPlace().trim());
+                    if (fact.getDate() != null) birthDate.setText(fact.getDate().trim());
+                    if (fact.getPlace() != null) birthPlace.setText(fact.getPlace().trim());
                     break;
                 }
             }
-            // Death
             for (EventFact fact : person.getEventsFacts()) {
                 if (fact.getTag().equals("DEAT")) {
                     statusDead.setChecked(true);
                     enableDeath();
-                    if (fact.getDate() != null)
-                        deathDate.setText(fact.getDate().trim());
-                    if (fact.getPlace() != null)
-                        deathPlace.setText(fact.getPlace().trim());
+                    if (fact.getDate() != null) deathDate.setText(fact.getDate().trim());
+                    if (fact.getPlace() != null) deathPlace.setText(fact.getPlace().trim());
                     break;
                 }
             }
-            // Religion, Freedom, etc.
             for (EventFact fact : person.getEventsFacts()) {
                 if ("RELI".equals(fact.getTag())) {
                     String value = fact.getValue();
@@ -289,12 +375,20 @@ public class PersonEditorActivity extends BaseActivity {
                     else if ("Judaism".equalsIgnoreCase(value)) religionJudaism.setChecked(true);
                     else religionOther.setChecked(true);
                 } else if ("_FREE".equals(fact.getTag())) {
-                    slaveSwitch.setChecked("Slave".equalsIgnoreCase(fact.getValue()));
+                    initialFreedomValue = fact.getValue();
+                    updateFreedomSpinner();
                 } else if ("_PREG".equals(fact.getTag())) {
                     pregnantSwitch.setChecked("Y".equals(fact.getValue()));
                 } else if ("_DISA".equals(fact.getTag())) {
-                    if ("Y".equals(fact.getValue())) {
-                        statusDisappeared.setChecked(true);
+                    if ("Y".equals(fact.getValue())) statusDisappeared.setChecked(true);
+                } else if ("_MASTER".equals(fact.getTag()) || "_LIBERATOR".equals(fact.getTag())) {
+                    bondId = fact.getValue();
+                    if (bondId != null && bondId.startsWith("@")) bondId = bondId.substring(1, bondId.length() - 1);
+                    Person master = gc.getPerson(bondId);
+                    if (master != null) {
+                        bondName.setText(U.properName(master));
+                        bondDelete.setVisibility(View.VISIBLE);
+                        bondButton.setText(R.string.modify);
                     }
                 }
             }
@@ -308,10 +402,8 @@ public class PersonEditorActivity extends BaseActivity {
         findViewById(R.id.editor_death).setVisibility(View.GONE);
         birthPlace.setImeOptions(EditorInfo.IME_ACTION_DONE);
         birthPlace.setNextFocusForwardId(0);
-        // Intercepts the 'Done' on the keyboard
         birthPlace.setOnEditorActionListener((view, action, event) -> {
-            if (action == EditorInfo.IME_ACTION_DONE)
-                save();
+            if (action == EditorInfo.IME_ACTION_DONE) save();
             return false;
         });
     }
@@ -324,9 +416,8 @@ public class PersonEditorActivity extends BaseActivity {
     }
 
     private void save() {
-        if (!TreeUtil.INSTANCE.isGlobalGedcomOk(this::save)) return; // A crash occurred because gc was null here
+        if (!TreeUtil.INSTANCE.isGlobalGedcomOk(this::save)) return;
 
-        // Name
         String givenName = givenNameView.getText().toString().trim();
         String surname = surnameView.getText().toString().trim();
         Name name = null;
@@ -356,16 +447,11 @@ public class PersonEditorActivity extends BaseActivity {
             }
         }
 
-        // Sex
         String chosenGender = null;
-        if (sexMale.isChecked())
-            chosenGender = "M";
-        else if (sexFemale.isChecked())
-            chosenGender = "F";
-        else if (sexUnknown.isChecked())
-            chosenGender = "U";
-        else if (sexHermaphrodite.isChecked())
-            chosenGender = "H";
+        if (sexMale.isChecked()) chosenGender = "M";
+        else if (sexFemale.isChecked()) chosenGender = "F";
+        else if (sexUnknown.isChecked()) chosenGender = "U";
+        else if (sexHermaphrodite.isChecked()) chosenGender = "H";
         if (chosenGender != null) {
             boolean missingSex = true;
             for (EventFact fact : person.getEventsFacts()) {
@@ -381,25 +467,14 @@ public class PersonEditorActivity extends BaseActivity {
                 person.addEventFact(sex);
             }
             FamilyUtil.INSTANCE.updateSpouseRoles(person);
-        } else { // Remove existing sex tag
-            for (EventFact fact : person.getEventsFacts()) {
-                if (fact.getTag().equals("SEX")) {
-                    person.getEventsFacts().remove(fact);
-                    break;
-                }
-            }
         }
 
-        // Birth
         birthDateEditor.finishEditing();
         String date = birthDate.getText().toString().trim();
         String place = birthPlace.getText().toString().trim();
         boolean found = false;
         for (EventFact fact : person.getEventsFacts()) {
             if (fact.getTag().equals("BIRT")) {
-                /* TODO: delete an EventsFact if it is completely empty
-                    if (date.isEmpty() && place.isEmpty() && ...isEmpty())
-                        person.getEventsFacts().remove(fact); */
                 fact.setDate(date);
                 fact.setPlace(place);
                 EventUtilKt.cleanUpFields(fact);
@@ -407,7 +482,6 @@ public class PersonEditorActivity extends BaseActivity {
                 break;
             }
         }
-        // If there is any data to save, creates the tag
         if (!found && (!date.isEmpty() || !place.isEmpty())) {
             EventFact birth = new EventFact();
             birth.setTag("BIRT");
@@ -417,7 +491,6 @@ public class PersonEditorActivity extends BaseActivity {
             person.addEventFact(birth);
         }
 
-        // Death
         deathDateEditor.finishEditing();
         date = deathDate.getText().toString().trim();
         place = deathPlace.getText().toString().trim();
@@ -444,7 +517,6 @@ public class PersonEditorActivity extends BaseActivity {
             person.addEventFact(death);
         }
 
-        // Religion
         String religion = null;
         if (religionIslam.isChecked()) religion = "Islam";
         else if (religionChristianity.isChecked()) religion = "Christianity";
@@ -452,59 +524,54 @@ public class PersonEditorActivity extends BaseActivity {
         else if (religionOther.isChecked()) religion = "Other";
         PersonUtil.saveFact(person, "RELI", religion);
 
-        // Freedom
-        PersonUtil.saveFact(person, "_FREE", slaveSwitch.isChecked() ? "Slave" : "Free");
+        int freedomPos = freedomSpinner.getSelectedItemPosition();
+        String selectedFreedom = currentFreedomOptions.get(freedomPos);
+        String freedomValue = "Free";
+        if (selectedFreedom.equals(getString(R.string.raqeeq))) freedomValue = "Raqeeq";
+        else if (selectedFreedom.equals(getString(R.string.amat))) freedomValue = "Amat";
+        else if (selectedFreedom.equals(getString(R.string.oum_al_walad))) freedomValue = "Oum al-walad";
+        else if (selectedFreedom.equals(getString(R.string.mou3taq)) || selectedFreedom.equals(getString(R.string.mou3taqa))) freedomValue = "Mou3taq";
 
-        // Boolean switches
+        String bIdRef = bondId != null ? "@" + bondId + "@" : null;
+        
+        PersonUtil.saveFact(person, "_FREE", freedomValue);
+        PersonUtil.saveFact(person, "_MASTER", (freedomValue.equals("Raqeeq") || freedomValue.equals("Amat") || freedomValue.equals("Oum al-walad")) ? bIdRef : null);
+        PersonUtil.saveFact(person, "_LIBERATOR", (freedomValue.equals("Mou3taq")) ? bIdRef : null);
+
         PersonUtil.saveFact(person, "_PREG", (sexFemale.isChecked() && pregnantSwitch.isChecked()) ? "Y" : null);
         PersonUtil.saveFact(person, "_DISA", statusDisappeared.isChecked() ? "Y" : null);
-        PersonUtil.saveFact(person, "_HERM", null); // Remove legacy fact, now saved in SEX tag
+        PersonUtil.saveFact(person, "_HERM", null);
 
-        // Finalization of new person
-        Object[] modifications = {person, null}; // The null is used to receive a possible Family
+        Object[] modifications = {person, null};
         if (personId == null || relation != null) {
             String newId = U.newID(gc, Person.class);
             person.setId(newId);
             gc.addPerson(person);
-            if (Global.settings.getCurrentTree().root == null)
-                Global.settings.getCurrentTree().root = newId;
+            if (Global.settings.getCurrentTree().root == null) Global.settings.getCurrentTree().root = newId;
             Global.settings.save();
-            if (fromFamilyActivity) { // Comes from FamilyActivity
+            if (fromFamilyActivity) {
                 Family family = gc.getFamily(familyId);
                 FamilyUtil.INSTANCE.linkPerson(person, family, relation);
                 modifications[1] = family;
-            } else if (relation != null) // Comes from DiagramFragment or profile.RelativesFragment
+            } else if (relation != null)
                 modifications = addRelative(personId, newId, familyId, relation, getIntent().getStringExtra(Extra.DESTINATION));
         } else
-            Global.indi = person.getId(); // To show the person then in DiagramFragment
+            Global.indi = person.getId();
         TreeUtil.INSTANCE.save(true, modifications);
         getOnBackPressedDispatcher().onBackPressed();
     }
 
-    /**
-     * Adds a new person in family relation with 'pivot', possibly within the given family.
-     *
-     * @param familyId    Id of the target family. If it is null, a new family is created
-     * @param destination Summarizes how the family was identified and therefore what to do with the people involved
-     * @return An array of modified records
-     */
     public static Object[] addRelative(String pivotId, String newId, String familyId, Relation relation, String destination) {
         Global.indi = pivotId;
         Person newPerson = gc.getPerson(newId);
-        // A new family is created in which both pivot and newPerson end up
-        if (destination != null && destination.startsWith("NEW_FAMILY_OF")) { // Contains the ID of the parent to create a new family of
-            pivotId = destination.substring(13); // The parent actually becomes the pivot
-            // Instead of a sibling to pivot, it is as if we were putting a child to the parent
+        if (destination != null && destination.startsWith("NEW_FAMILY_OF")) {
+            pivotId = destination.substring(13);
             relation = relation == Relation.SIBLING ? Relation.CHILD : relation;
-        }
-        // In PersonsFragment has been identified the family in which will end up the pivot
-        else if (destination != null && destination.equals("EXISTING_FAMILY")) {
+        } else if (destination != null && destination.equals("EXISTING_FAMILY")) {
             newId = null;
             newPerson = null;
-        }
-        // The new person is welcomed into the pivot family
-        else if (familyId != null) {
-            pivotId = null; // Pivot is already present in his family and should not be added again
+        } else if (familyId != null) {
+            pivotId = null;
         }
         Family family = familyId != null ? gc.getFamily(familyId) : FamilyUtil.INSTANCE.createNewFamily();
         Person pivot = gc.getPerson(pivotId);
@@ -515,7 +582,6 @@ public class PersonEditorActivity extends BaseActivity {
         parentFamilyRef.setRef(family.getId());
         spouseFamilyRef.setRef(family.getId());
 
-        // Populates the refs
         switch (relation) {
             case PARENT:
                 spouseRef1.setRef(newId);
@@ -542,27 +608,19 @@ public class PersonEditorActivity extends BaseActivity {
                 if (newPerson != null) newPerson.addParentFamilyRef(parentFamilyRef);
         }
 
-        if (spouseRef1.getRef() != null)
-            FamilyUtil.INSTANCE.addSpouse(family, spouseRef1);
-        if (spouseRef2.getRef() != null)
-            FamilyUtil.INSTANCE.addSpouse(family, spouseRef2);
-        if (childRef1.getRef() != null)
-            family.addChild(childRef1);
-        if (childRef2.getRef() != null)
-            family.addChild(childRef2);
+        if (spouseRef1.getRef() != null) FamilyUtil.INSTANCE.addSpouse(family, spouseRef1);
+        if (spouseRef2.getRef() != null) FamilyUtil.INSTANCE.addSpouse(family, spouseRef2);
+        if (childRef1.getRef() != null) family.addChild(childRef1);
+        if (childRef2.getRef() != null) family.addChild(childRef2);
 
-        if (relation == Relation.PARENT || relation == Relation.SIBLING) // It will bring up the selected family
+        if (relation == Relation.PARENT || relation == Relation.SIBLING)
             Global.familyNum = gc.getPerson(Global.indi).getParentFamilies(gc).indexOf(family);
-        else
-            Global.familyNum = 0; // Otherwise resets it
+        else Global.familyNum = 0;
 
         Set<Object> modified = new HashSet<>();
-        if (pivot != null && newPerson != null)
-            Collections.addAll(modified, family, pivot, newPerson);
-        else if (pivot != null)
-            Collections.addAll(modified, family, pivot);
-        else if (newPerson != null)
-            Collections.addAll(modified, family, newPerson);
+        if (pivot != null && newPerson != null) Collections.addAll(modified, family, pivot, newPerson);
+        else if (pivot != null) Collections.addAll(modified, family, pivot);
+        else if (newPerson != null) Collections.addAll(modified, family, newPerson);
         return modified.toArray();
     }
 }

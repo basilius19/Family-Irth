@@ -236,6 +236,7 @@ class InheritanceFragment : BaseFragment() {
                 InheritanceCalculator.HeirRole.PATERNAL_UNCLE -> R.string.heir_paternal_uncle
                 InheritanceCalculator.HeirRole.PATERNAL_UNCLE_DESCENDANT -> R.string.heir_paternal_uncle_descendant
                 InheritanceCalculator.HeirRole.DISTANT_RELATIVE -> R.string.heir_distant_relative
+                InheritanceCalculator.HeirRole.LIBERATOR -> R.string.liberator
             }
             val heirName = "${U.properName(heirShare.person)}\n(${getString(roleResId)})"
             addTextToRow(row, heirName, borderType = borderType)

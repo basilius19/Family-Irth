@@ -533,7 +533,12 @@ class DiagramFragment : BaseFragment(R.layout.diagram_fragment) {
                     })
                     // Liberty
                     val freedomFact = person.eventsFacts.find { it.tag == "_FREE" }?.value
-                    iconLiberty.setImageResource(if ("slave".equals(freedomFact, true)) R.drawable.ic_freedom_slave else R.drawable.ic_freedom_free)
+                    iconLiberty.setImageResource(when {
+                        "oum al-walad".equals(freedomFact, true) -> R.drawable.ic_freedom_oum_al_walad
+                        "mou3taq".equals(freedomFact, true) -> R.drawable.ic_freedom_mou3taq
+                        listOf("slave", "raqeeq", "amat").any { it.equals(freedomFact, true) } -> R.drawable.ic_freedom_slave
+                        else -> R.drawable.ic_freedom_free
+                    })
                     // Sex
                     val sex = person.sex
                     iconSex.setImageResource(when {
@@ -585,9 +590,25 @@ class DiagramFragment : BaseFragment(R.layout.diagram_fragment) {
                         refreshInheritance()
                     }
                     iconLiberty.setOnClickListener {
+                        val isFemale = person.sex.isFemale()
+                        val freedomOptions = if (isFemale) {
+                            listOf("Free", "Amat", "Oum al-walad", "Mou3taq")
+                        } else {
+                            listOf("Free", "Raqeeq", "Mou3taq")
+                        }
                         val current = person.eventsFacts.find { it.tag == "_FREE" }?.value ?: "Free"
-                        val next = if ("free".equals(current, true)) "Slave" else "Free"
+                        var nextIndex = freedomOptions.indexOfFirst { it.equals(current, true) } + 1
+                        if (nextIndex <= 0 || nextIndex >= freedomOptions.size) nextIndex = 0
+
+                        val next = freedomOptions[nextIndex]
                         PersonUtil.saveFact(person, "_FREE", next)
+
+                        // Clear bond if switching to Free
+                        if (next == "Free") {
+                            PersonUtil.saveFact(person, "_MASTER", null)
+                            PersonUtil.saveFact(person, "_LIBERATOR", null)
+                        }
+
                         TreeUtil.save(true, person)
                         updateIcons()
                         refreshInheritance()
@@ -604,6 +625,9 @@ class DiagramFragment : BaseFragment(R.layout.diagram_fragment) {
                         PersonUtil.saveFact(person, "SEX", nextSexValue)
                         PersonUtil.saveFact(person, "_HERM", null) // Cleanup legacy if exists
                         FamilyUtil.updateSpouseRoles(person)
+                        if (nextSexValue != "F") {
+                            PersonUtil.saveFact(person, "_PREG", null)
+                        }
                         TreeUtil.save(true, person)
                         val sex = person.sex
                         if (sex.isMale()) border.setBackgroundResource(R.drawable.person_border_male)

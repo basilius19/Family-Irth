@@ -276,19 +276,65 @@
         android:orientation="horizontal"
         app:layout_constraintTop_toBottomOf="@+id/editor_religionGroup">
 
-        <androidx.appcompat.widget.SwitchCompat
-            android:id="@+id/editor_slave"
+        <TextView
+            android:id="@+id/editor_freedomLabel"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:layout_marginEnd="8dp"
-            android:text="@string/slave" />
+            android:text="@string/freedom" />
+
+        <Spinner
+            android:id="@+id/editor_freedomSpinner"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginEnd="16dp" />
 
         <androidx.appcompat.widget.SwitchCompat
             android:id="@+id/editor_pregnant"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:layout_marginEnd="8dp"
             android:text="@string/pregnant" />
+    </LinearLayout>
+
+    <LinearLayout
+        android:id="@+id/editor_bond"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="8dp"
+        android:gravity="center_vertical"
+        android:orientation="horizontal"
+        android:visibility="gone"
+        app:layout_constraintTop_toBottomOf="@+id/editor_switches">
+
+        <TextView
+            android:id="@+id/editor_bondLabel"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:text="@string/master" />
+
+        <TextView
+            android:id="@+id/editor_bondName"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginEnd="8dp"
+            android:textStyle="italic" />
+
+        <Button
+            android:id="@+id/editor_bondButton"
+            style="@style/Widget.AppCompat.Button.Borderless"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="@string/add_master" />
+
+        <ImageButton
+            android:id="@+id/editor_bondDelete"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:background="?attr/selectableItemBackgroundBorderless"
+            android:contentDescription="@string/delete"
+            android:visibility="gone"
+            app:srcCompat="@drawable/ex" />
     </LinearLayout>
 
     <LinearLayout
@@ -297,7 +343,7 @@
         android:layout_marginTop="24dp"
         app:layout_constraintEnd_toEndOf="parent"
         app:layout_constraintStart_toStartOf="parent"
-        app:layout_constraintTop_toBottomOf="@id/editor_switches">
+        app:layout_constraintTop_toBottomOf="@id/editor_bond">
 
         <Button
             android:id="@+id/editor_cancel"

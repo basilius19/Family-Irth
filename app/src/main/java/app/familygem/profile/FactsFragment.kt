@@ -45,10 +45,12 @@ class FactsFragment : BaseFragment() {
 
             val customTags = listOf("STATUS", "RELI", "_FREE", "SEX", "_PREG")
             val existingEvents = person.eventsFacts.toMutableList()
-            existingEvents.removeAll { it.tag == "_DISA" || it.tag == "_HERM" }
+            existingEvents.removeAll { it.tag == "_DISA" || it.tag == "_HERM" || it.tag == "_MASTER" || it.tag == "_LIBERATOR" }
+            if (!person.sex.isFemale()) existingEvents.removeAll { it.tag == "_PREG" }
 
             // Display custom tags at the top of the list for better visibility
             customTags.forEach { tag ->
+                if (tag == "_PREG" && !person.sex.isFemale()) return@forEach
                 val fact = existingEvents.find { it.tag == tag } ?: EventFact().apply { this.tag = tag }
                 placeEvent(layout, fact.writeTitle(), fact.writeContent(), fact)
                 existingEvents.remove(fact)
@@ -118,9 +120,21 @@ class FactsFragment : BaseFragment() {
                 }
                 "_FREE" -> {
                     val value = obj.value ?: "Free"
-                    textView.text = if (value.equals("slave", ignoreCase = true)) getString(R.string.slave) else getString(R.string.free)
+                    textView.text = when {
+                        value.equals("raqeeq", true) -> getString(R.string.raqeeq)
+                        value.equals("amat", true) -> getString(R.string.amat)
+                        value.equals("oum al-walad", true) -> getString(R.string.oum_al_walad)
+                        value.equals("mou3taq", true) -> if (person.sex.isFemale()) getString(R.string.mou3taqa) else getString(R.string.mou3taq)
+                        value.equals("slave", true) -> getString(R.string.slave)
+                        else -> getString(R.string.free)
+                    }
                     textView.isVisible = true
-                    iconView.setImageResource(if (value.equals("slave", ignoreCase = true)) R.drawable.ic_freedom_slave else R.drawable.ic_freedom_free)
+                    iconView.setImageResource(when {
+                        value.equals("oum al-walad", true) -> R.drawable.ic_freedom_oum_al_walad
+                        value.equals("mou3taq", true) -> R.drawable.ic_freedom_mou3taq
+                        listOf("slave", "raqeeq", "amat").any { it.equals(value, true) } -> R.drawable.ic_freedom_slave
+                        else -> R.drawable.ic_freedom_free
+                    })
                     iconView.isVisible = true
                 }
                 "_PREG" -> {
@@ -201,7 +215,7 @@ class FactsFragment : BaseFragment() {
                 }
             }
         } else if (obj is EventFact) {
-            val customTags = listOf("STATUS", "RELI", "_FREE", "SEX", "_PREG")
+            val customTags = listOf("STATUS", "RELI", "_FREE", "SEX", "_PREG", "_MASTER", "_LIBERATOR")
             if (customTags.contains(obj.tag)) {
                 when (obj.tag) {
                     "STATUS" -> {
@@ -247,6 +261,9 @@ class FactsFragment : BaseFragment() {
                                     }
                                     obj.value = ArrayList(sexes.keys)[item]
                                     updateSpouseRoles(person)
+                                    if (obj.value != "F") {
+                                        person.eventsFacts.removeAll { it.tag == "_PREG" }
+                                    }
                                     dialog.dismiss()
                                     refresh()
                                     TreeUtil.save(true, person)
@@ -268,9 +285,23 @@ class FactsFragment : BaseFragment() {
                     }
                     "_FREE" -> {
                         eventView.setOnClickListener {
-                            val value = obj.value ?: "Free"
-                            val next = if (value.equals("slave", ignoreCase = true)) "Free" else "Slave"
+                            val isFemale = person.sex.isFemale()
+                            val freedomOptions = if (isFemale) {
+                                listOf("Free", "Amat", "Oum al-walad", "Mou3taq")
+                            } else {
+                                listOf("Free", "Raqeeq", "Mou3taq")
+                            }
+                            val current = obj.value ?: "Free"
+                            var nextIndex = freedomOptions.indexOfFirst { it.equals(current, true) } + 1
+                            if (nextIndex <= 0 || nextIndex >= freedomOptions.size) nextIndex = 0
+
+                            val next = freedomOptions[nextIndex]
                             updateFact(obj, next)
+
+                            if (next == "Free") {
+                                person.eventsFacts.removeAll { it.tag == "_MASTER" || it.tag == "_LIBERATOR" }
+                                TreeUtil.save(true, person)
+                            }
                         }
                     }
                     "_PREG" -> {
