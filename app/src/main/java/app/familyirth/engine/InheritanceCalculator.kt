@@ -255,40 +255,69 @@ class InheritanceCalculator(val gedcom: Gedcom) {
         }
 
         // 4. Tashih (Individual shares)
-        var finalBase = masalahBase
+        var totalMultiplier = 1L
+        livingHeirs.groupBy { getGroupKey(it, isMushtarakah) }.forEach { (key, group) ->
+            if (group.size > 1) {
+                val groupTotalPart = baseIndividualParts[group.find { baseIndividualParts[it.person]!! > 0 }?.person] ?: 0L
+                if (groupTotalPart > 0) {
+                    val weight = getGroupWeight(group, key)
+                    val g = Fraction.gcd(groupTotalPart, weight)
+                    val multiplier = weight / g
+                    totalMultiplier = Fraction.lcm(totalMultiplier, multiplier)
+                }
+            }
+        }
+        val finalBase = masalahBase * totalMultiplier
+
         val steps = mutableListOf<CalculationStep>()
         steps.add(CalculationStep(StepType.ASL, masalahBase, baseIndividualParts.toMap()).apply { originalBase = originalAsl })
         raddStep?.let { steps.add(it) }
 
-        // Find multipliers for groups
-        livingHeirs.groupBy { getGroupKey(it, isMushtarakah) }.forEach { (_, group) ->
-            if (group.size > 1) {
-                val groupTotalPart = baseIndividualParts[group.find { baseIndividualParts[it.person]!! > 0 }?.person] ?: 0L
-                if (groupTotalPart > 0) {
-                    val g = Fraction.gcd(groupTotalPart, group.size.toLong())
-                    val multiplier = group.size.toLong() / g
-                    finalBase = Fraction.lcm(finalBase, finalBase * multiplier) // Simplified lcm for scaling
-                }
-            }
-        }
-        
         // Apply finalBase scale
         val finalIndividualParts = mutableMapOf<Person, Long>()
         livingHeirs.forEach { h ->
-            val scale = finalBase / masalahBase
-            val group = livingHeirs.filter { getGroupKey(it, isMushtarakah) == getGroupKey(h, isMushtarakah) }
-            val groupTotalPart = (baseIndividualParts[group.find { baseIndividualParts[it.person]!! > 0 }?.person] ?: 0L) * scale
-            finalIndividualParts[h.person] = groupTotalPart / group.size
+            val groupKey = getGroupKey(h, isMushtarakah)
+            val group = livingHeirs.filter { getGroupKey(it, isMushtarakah) == groupKey }
+            val groupTotalPart = (baseIndividualParts[group.find { baseIndividualParts[it.person]!! > 0 }?.person] ?: 0L) * totalMultiplier
+
+            val weight = getGroupWeight(group, groupKey)
+            finalIndividualParts[h.person] = if (weight > 0) {
+                val individualWeight = if (groupKey != "uterine_siblings" && group.any { it.gender == "M" } && group.any { it.gender == "F" }) {
+                    if (h.gender == "M") 2L else 1L
+                } else 1L
+                (groupTotalPart * individualWeight) / weight
+            } else 0L
         }
-        
+
         if (finalBase > masalahBase) {
             steps.add(CalculationStep(StepType.TASHIH, finalBase, finalIndividualParts))
         }
 
         val finalShares = heirs.map { h ->
+            var label = when {
+                h.isMahjub -> "0"
+                h.isAsabah -> {
+                    if (h.share.numerator > 0) "${h.share} + residue"
+                    else "reste"
+                }
+                else -> h.share.toString()
+            }
+
+            if (h.groupId != -1) {
+                val groupKey = getGroupKey(h, isMushtarakah)
+                if (groupKey != "uterine_siblings") {
+                    val group = heirs.filter { it.groupId == h.groupId }
+                    val hasMale = group.any { it.gender == "M" }
+                    val hasFemale = group.any { it.gender == "F" }
+                    if (hasMale && hasFemale) {
+                        label += " (2:1)"
+                    }
+                }
+            }
+
             val hs = HeirShare(
-                h.person, h.role, U.properName(h.person),
-                partsOnOriginalAsl[h.person] ?: 0L,
+                h.person, h.role, label,
+                baseIndividualParts[h.person] ?: 0L,
                 finalIndividualParts[h.person] ?: 0L,
                 finalBase,
                 h.groupId,
@@ -1099,6 +1128,17 @@ class InheritanceCalculator(val gedcom: Gedcom) {
                     gid++
                 }
             }
+    }
+
+    private fun getGroupWeight(group: List<Heir>, groupKey: String): Long {
+        if (groupKey == "uterine_siblings") return group.size.toLong()
+        val hasMale = group.any { it.gender == "M" }
+        val hasFemale = group.any { it.gender == "F" }
+        return if (hasMale && hasFemale) {
+            group.sumOf { if (it.gender == "M") 2L else 1L }
+        } else {
+            group.size.toLong()
+        }
     }
 
     private fun isMushtarakah(heirs: List<Heir>, hasChildren: Boolean): Boolean {
