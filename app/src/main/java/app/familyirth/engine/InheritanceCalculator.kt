@@ -294,12 +294,20 @@ class InheritanceCalculator(val gedcom: Gedcom) {
         }
 
         val finalShares = heirs.map { h ->
+            val extraExplanations = mutableListOf<String>()
             var label = when {
-                h.isNonBlood -> "gharib"
+                h.isNonBlood -> {
+                    extraExplanations.add("gharib")
+                    "0"
+                }
                 h.isMahjub -> "0"
                 h.isAsabah -> {
-                    if (h.share.numerator > 0) "${h.share} + residue"
-                    else "reste"
+                    if (h.share.numerator > 0) {
+                        extraExplanations.add("plus_residue")
+                        h.share.toString()
+                    } else {
+                        "reste"
+                    }
                 }
                 else -> h.share.toString()
             }
@@ -311,10 +319,14 @@ class InheritanceCalculator(val gedcom: Gedcom) {
                     val hasMale = group.any { it.gender == "M" }
                     val hasFemale = group.any { it.gender == "F" }
                     if (hasMale && hasFemale) {
-                        label += " (2:1)"
+                        extraExplanations.add("ratio_2_1")
                     }
                 }
             }
+
+            val finalExplanation = (listOf(h.explanation) + extraExplanations)
+                .filter { it.isNotEmpty() }
+                .joinToString("|")
 
             val hs = HeirShare(
                 h.person, h.role, label,
@@ -322,7 +334,7 @@ class InheritanceCalculator(val gedcom: Gedcom) {
                 finalIndividualParts[h.person] ?: 0L,
                 finalBase,
                 h.groupId,
-                h.explanation,
+                finalExplanation,
                 isNonBlood = h.isNonBlood,
                 nonBloodType = h.nonBloodType
             )

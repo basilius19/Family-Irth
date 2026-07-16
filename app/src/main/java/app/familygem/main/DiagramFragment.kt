@@ -690,13 +690,7 @@ class DiagramFragment : BaseFragment(R.layout.diagram_fragment) {
                     "1/3 mushtarakah" -> "1/3 " + getString(R.string.mushtarakah).lowercase()
                     "ibn_mubarak" -> getString(R.string.ibn_mubarak)
                     "akh_mubarak" -> getString(R.string.akh_mubarak)
-                    else -> {
-                        if (heirShare.label.endsWith(" + residue")) {
-                            heirShare.label.replace("residue", getString(R.string.residue).lowercase())
-                        } else {
-                            heirShare.label
-                        }
-                    }
+                    else -> heirShare.label
                 }
                 if (heirShare.groupId != -1) {
                     label += " " + getString(R.string.to_share)
@@ -806,13 +800,7 @@ class DiagramFragment : BaseFragment(R.layout.diagram_fragment) {
                     "1/3 mushtarakah" -> "1/3 " + getString(R.string.mushtarakah).lowercase()
                     "ibn_mubarak" -> getString(R.string.ibn_mubarak)
                     "akh_mubarak" -> getString(R.string.akh_mubarak)
-                    else -> {
-                        if (heirShare.label.endsWith(" + residue")) {
-                            heirShare.label.replace("residue", getString(R.string.residue).lowercase())
-                        } else {
-                            heirShare.label
-                        }
-                    }
+                    else -> heirShare.label
                 }
                 if (heirShare.groupId != -1) {
                     label += " " + getString(R.string.to_share)
