@@ -295,6 +295,7 @@ class InheritanceCalculator(val gedcom: Gedcom) {
 
         val finalShares = heirs.map { h ->
             var label = when {
+                h.isNonBlood -> "gharib"
                 h.isMahjub -> "0"
                 h.isAsabah -> {
                     if (h.share.numerator > 0) "${h.share} + residue"

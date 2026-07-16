@@ -6,6 +6,7 @@ import android.text.Editable
 import android.text.InputType
 import android.text.SpannableString
 import android.text.Spanned
+import android.text.TextUtils
 import android.text.TextWatcher
 import android.text.style.StrikethroughSpan
 import android.view.Gravity
@@ -17,6 +18,7 @@ import android.widget.LinearLayout
 import android.widget.TableLayout
 import android.widget.TableRow
 import android.widget.TextView
+import android.widget.Toast
 import androidx.core.content.ContextCompat
 import app.familygem.Global
 import app.familygem.R
@@ -50,6 +52,11 @@ class InheritanceFragment : BaseFragment() {
         hScrollView.addView(table)
         layout.addView(hScrollView)
         
+        hScrollView.setOnTouchListener { v, _ ->
+            v.parent.requestDisallowInterceptTouchEvent(true)
+            false
+        }
+
         // Add some space at the bottom to ensure the table isn't cut off and supports collapsing
         val bottomSpace = View(context)
         bottomSpace.layoutParams = ViewGroup.LayoutParams(1, U.dpToPx(100f))
@@ -90,7 +97,8 @@ class InheritanceFragment : BaseFragment() {
         val headerRow = TableRow(context)
         headerRow.setBackgroundColor(ContextCompat.getColor(context, R.color.table_header))
         
-        addTextToRow(headerRow, getString(R.string.heir), true)
+        val heirHeader = addTextToRowReturnView(headerRow, getString(R.string.heir), true)
+        heirHeader.maxWidth = U.dpToPx(200f)
         
         if (!simplified) {
             addTextToRow(headerRow, getString(R.string.share), true)
@@ -238,12 +246,26 @@ class InheritanceFragment : BaseFragment() {
                 InheritanceCalculator.HeirRole.DISTANT_RELATIVE -> R.string.heir_distant_relative
                 InheritanceCalculator.HeirRole.LIBERATOR -> R.string.liberator
             }
-            val heirName = "${U.properName(heirShare.person)}\n(${getString(roleResId)})"
-            addTextToRow(row, heirName, borderType = borderType)
+            val heirName = U.properName(heirShare.person)
+            val roleName = "(${getString(roleResId)})"
+            val fullHeirText = "$heirName\n$roleName"
+            val nameTv = addTextToRowReturnView(row, fullHeirText, borderType = borderType)
+            nameTv.maxWidth = U.dpToPx(200f)
+            nameTv.maxLines = 2
+            nameTv.ellipsize = TextUtils.TruncateAt.END
+            nameTv.setOnClickListener {
+                Toast.makeText(context, fullHeirText.replace("\n", " "), Toast.LENGTH_LONG).show()
+            }
+
+            var ratioText = ""
+            if (heirShare.label.contains("(2:1)")) {
+                ratioText = getString(R.string.ratio_2_1)
+            }
 
             if (!simplified) {
                 // Share label - Merged
-                var label = when (heirShare.label) {
+                val cleanedLabel = heirShare.label.replace("(2:1)", "").trim()
+                var label = when (cleanedLabel) {
                     "0" -> getString(R.string.mahjub)
                     "gharib" -> getString(R.string.gharib)
                     "reste" -> getString(R.string.asabah)
@@ -251,16 +273,12 @@ class InheritanceFragment : BaseFragment() {
                     "ibn_mubarak" -> getString(R.string.ibn_mubarak)
                     "akh_mubarak" -> getString(R.string.akh_mubarak)
                     else -> {
-                        if (heirShare.label.endsWith(" + residue")) {
-                            heirShare.label.replace("residue", getString(R.string.residue).lowercase())
+                        if (cleanedLabel.endsWith(" + residue")) {
+                            cleanedLabel.replace("residue", getString(R.string.residue).lowercase())
                         } else {
-                            heirShare.label
+                            cleanedLabel
                         }
                     }
-                }
-
-                if (label.contains("(2:1)")) {
-                    label = label.replace("(2:1)", "\n(${getString(R.string.ratio_2_1)})")
                 }
                 
                 if (heirShare.groupId == -1) {
@@ -358,6 +376,9 @@ class InheritanceFragment : BaseFragment() {
                         text
                     }
                 }
+            }
+            if (ratioText.isNotEmpty()) {
+                explanationText = if (explanationText.isEmpty()) ratioText else "$explanationText\n$ratioText"
             }
             
             if (heirShare.groupId == -1) {
