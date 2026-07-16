@@ -30,6 +30,8 @@ class InheritanceCalculator(val gedcom: Gedcom) {
         var isFull: Boolean = true,
         var isPaternal: Boolean = true,
         var isAdopted: Boolean = false,
+        var branchLevel: Int = 0,
+        var degree: Int = 1,
     )
 
     class Fraction(val numerator: Long, val denominator: Long) {
@@ -414,9 +416,9 @@ class InheritanceCalculator(val gedcom: Gedcom) {
         val traversed = mutableSetOf<String>()
         traversed.add(deceased.id)
 
-        fun addHeir(p: Person, role: HeirRole, distance: Int, isFull: Boolean = true, isPaternal: Boolean = true, isAdopted: Boolean = false): Heir? {
+        fun addHeir(p: Person, role: HeirRole, distance: Int, isFull: Boolean = true, isPaternal: Boolean = true, isAdopted: Boolean = false, branchLevel: Int = 0, degree: Int = 1): Heir? {
             if (p.id !in livingHeirIds && !U.isDead(p)) {
-                val h = Heir(p, role, getPersonSex(p), distance, isFull = isFull, isPaternal = isPaternal, isAdopted = isAdopted)
+                val h = Heir(p, role, getPersonSex(p), distance, isFull = isFull, isPaternal = isPaternal, isAdopted = isAdopted, branchLevel = branchLevel, degree = degree)
                 heirs.add(h)
                 livingHeirIds.add(p.id)
                 return h
@@ -428,7 +430,7 @@ class InheritanceCalculator(val gedcom: Gedcom) {
         getSpouseFamiliesRobust(deceased).forEach { fam ->
             if (Status.getStatus(fam) == Status.MARRIED) {
                 getFamilySpouses(fam).filter { it.id != deceased.id }.forEach {
-                    addHeir(it, if (getPersonSex(it) == "F") HeirRole.WIFE else HeirRole.HUSBAND, 0)
+                    addHeir(it, if (getPersonSex(it) == "F") HeirRole.WIFE else HeirRole.HUSBAND, 0, branchLevel = -2)
                 }
             }
         }
@@ -444,7 +446,7 @@ class InheritanceCalculator(val gedcom: Gedcom) {
                             val currentlyAdopted = isAdoptedPath || isAdopted(child, fam)
                             val isMale = getPersonSex(child) == "M"
                             val role = if (distance == 1) (if (isMale) HeirRole.SON else HeirRole.DAUGHTER) else HeirRole.SON_DESCENDANT
-                            addHeir(child, role, distance, isAdopted = currentlyAdopted)
+                            addHeir(child, role, distance, isAdopted = currentlyAdopted, branchLevel = 0, degree = distance)
                             if (isMale && (U.isDead(child) || !isMuslim(child) || isSlave(child))) {
                                 collectDescendants(child, distance + 1, currentlyAdopted)
                             }
@@ -467,8 +469,8 @@ class InheritanceCalculator(val gedcom: Gedcom) {
             getFamilyWives(fam).forEach { mothers.add(it to adopted) }
         }
 
-        fathers.distinctBy { it.first.id }.forEach { (f, adopted) -> addHeir(f, HeirRole.FATHER, 1, isAdopted = adopted) }
-        mothers.distinctBy { it.first.id }.forEach { (m, adopted) -> addHeir(m, HeirRole.MOTHER, 1, isAdopted = adopted) }
+        fathers.distinctBy { it.first.id }.forEach { (f, adopted) -> addHeir(f, HeirRole.FATHER, 1, isAdopted = adopted, branchLevel = -1, degree = 1) }
+        mothers.distinctBy { it.first.id }.forEach { (m, adopted) -> addHeir(m, HeirRole.MOTHER, 1, isAdopted = adopted, branchLevel = -1, degree = 1) }
 
         fun collectPaternalAncestors(current: Person, distance: Int, isAdoptedPath: Boolean) {
             getParentFamiliesRobust(current).filter { U.areMarried(it) }.forEach { fam ->
@@ -476,13 +478,13 @@ class InheritanceCalculator(val gedcom: Gedcom) {
                 getFamilyHusbands(fam).forEach { f ->
                     if (f.id !in traversed) {
                         traversed.add(f.id)
-                        addHeir(f, HeirRole.PATERNAL_GRANDFATHER, distance, isAdopted = currentlyAdopted)
+                        addHeir(f, HeirRole.PATERNAL_GRANDFATHER, distance, isAdopted = currentlyAdopted, branchLevel = -1, degree = distance)
                         collectPaternalAncestors(f, distance + 1, currentlyAdopted)
                     }
                 }
             }
         }
-        fathers.forEach { (f, adopted) -> collectPaternalAncestors(f, 1, adopted) }
+        fathers.forEach { (f, adopted) -> collectPaternalAncestors(f, 2, adopted) }
 
         fun collectGrandmothers(current: Person, distance: Int, maternal: Boolean, isAdoptedPath: Boolean) {
             getParentFamiliesRobust(current).forEach { fam ->
@@ -492,7 +494,7 @@ class InheritanceCalculator(val gedcom: Gedcom) {
                     if (m.id !in traversed) {
                         if (maternal || isMarried) {
                             traversed.add(m.id)
-                            addHeir(m, HeirRole.GRANDMOTHER, distance, isPaternal = !maternal, isAdopted = currentlyAdopted)
+                            addHeir(m, HeirRole.GRANDMOTHER, distance, isPaternal = !maternal, isAdopted = currentlyAdopted, branchLevel = -1, degree = distance)
                             collectGrandmothers(m, distance + 1, maternal, currentlyAdopted)
                         }
                     }
@@ -507,8 +509,8 @@ class InheritanceCalculator(val gedcom: Gedcom) {
                 }
             }
         }
-        mothers.forEach { (m, adopted) -> collectGrandmothers(m, distance = 1, maternal = true, isAdoptedPath = adopted) }
-        fathers.forEach { (f, adopted) -> collectGrandmothers(f, distance = 1, maternal = false, isAdoptedPath = adopted) }
+        mothers.forEach { (m, adopted) -> collectGrandmothers(m, distance = 2, maternal = true, isAdoptedPath = adopted) }
+        fathers.forEach { (f, adopted) -> collectGrandmothers(f, distance = 2, maternal = false, isAdoptedPath = adopted) }
 
         // 4. Collaterals
         val siblings = mutableSetOf<Triple<Person, Boolean, Boolean>>() // Person, isAdoptedFromFather, isAdoptedFromMother
@@ -551,11 +553,6 @@ class InheritanceCalculator(val gedcom: Gedcom) {
             val isConsSib = fathers.any { it.first in sFathers } && mothers.none { it.first in sMothers }
             val isUterineSib = mothers.any { it.first in sMothers } && (fathers.isEmpty() || fathers.none { it.first in sFathers })
 
-            // A sibling relation is blood ONLY if it shares a blood parent
-            // Full sibling needs blood from BOTH parents
-            // Consanguine sibling needs blood from father
-            // Uterine sibling needs blood from mother
-            
             val isAdoptedRelation = when {
                 isFullSib -> adoptedF || adoptedM || sParentFams.any { fam -> 
                     val fAdopted = getFamilyHusbands(fam).any { it.id in fathers.map { it.first.id } } && isAdopted(s, fam)
@@ -576,7 +573,7 @@ class InheritanceCalculator(val gedcom: Gedcom) {
             }
             
             role?.let {
-                addHeir(s, it, 1, isFull = (it == HeirRole.FULL_BROTHER || it == HeirRole.FULL_SISTER), isAdopted = isAdoptedRelation)
+                addHeir(s, it, 1, isFull = (it == HeirRole.FULL_BROTHER || it == HeirRole.FULL_SISTER), isAdopted = isAdoptedRelation, branchLevel = 1, degree = 1)
             }
         }
 
@@ -601,7 +598,7 @@ class InheritanceCalculator(val gedcom: Gedcom) {
                                         traversed.add(child.id)
                                         val currentlyAdopted = isAdoptedPath || isAdopted(child, fam)
                                         if (getPersonSex(child) == "M") {
-                                            addHeir(child, HeirRole.BROTHER_DESCENDANT, dist, isFull = isFull, isAdopted = currentlyAdopted)
+                                            addHeir(child, HeirRole.BROTHER_DESCENDANT, dist, isFull = isFull, isAdopted = currentlyAdopted, branchLevel = 1, degree = dist)
                                             if (U.isDead(child) || !isMuslim(child) || isSlave(child)) collectBroDesc(child, dist + 1, currentlyAdopted)
                                         }
                                     }
@@ -615,7 +612,7 @@ class InheritanceCalculator(val gedcom: Gedcom) {
         }
 
         val unclesAncestorsTraversed = mutableSetOf<String>()
-        fun collectUnclesRecursive(ancestor: Person, distance: Int, isAdoptedPath: Boolean) {
+        fun collectUnclesRecursive(ancestor: Person, branchLevel: Int, isAdoptedPath: Boolean) {
             if (ancestor.id in unclesAncestorsTraversed) return
             unclesAncestorsTraversed.add(ancestor.id)
 
@@ -645,9 +642,9 @@ class InheritanceCalculator(val gedcom: Gedcom) {
                                     val isPaternal = afs.any { it.first in uFathers }
                                     if (isPaternal) {
                                         val uAdopted = pAdopted || isAdopted(u, fam)
-                                        addHeir(u, HeirRole.PATERNAL_UNCLE, distance, isFull = isFull, isAdopted = uAdopted)
+                                        addHeir(u, HeirRole.PATERNAL_UNCLE, branchLevel, isFull = isFull, isAdopted = uAdopted, branchLevel = branchLevel, degree = 1)
                                         if (U.isDead(u) || !isMuslim(u) || isSlave(u)) {
-                                            fun collectUncleDesc(par: Person, d: Int, isAdPath: Boolean) {
+                                            fun collectUncleDesc(par: Person, deg: Int, isAdPath: Boolean) {
                                                 val isPmale = getPersonSex(par) == "M"
                                                 getSpouseFamiliesRobust(par).forEach { f2 ->
                                                     if (!isPmale || U.areMarried(f2)) {
@@ -656,15 +653,15 @@ class InheritanceCalculator(val gedcom: Gedcom) {
                                                                 traversed.add(child.id)
                                                                 val curAdopted = isAdPath || isAdopted(child, f2)
                                                                 if (getPersonSex(child) == "M") {
-                                                                    addHeir(child, HeirRole.PATERNAL_UNCLE_DESCENDANT, d, isFull = isFull, isAdopted = curAdopted)
-                                                                    if (U.isDead(child) || !isMuslim(child) || isSlave(child)) collectUncleDesc(child, d + 1, curAdopted)
+                                                                    addHeir(child, HeirRole.PATERNAL_UNCLE_DESCENDANT, branchLevel, isFull = isFull, isAdopted = curAdopted, branchLevel = branchLevel, degree = deg)
+                                                                    if (U.isDead(child) || !isMuslim(child) || isSlave(child)) collectUncleDesc(child, deg + 1, curAdopted)
                                                                 }
                                                             }
                                                         }
                                                     }
                                                 }
                                             }
-                                            collectUncleDesc(u, distance + 1, uAdopted)
+                                            collectUncleDesc(u, 2, uAdopted)
                                         }
                                     }
                                 }
@@ -673,7 +670,7 @@ class InheritanceCalculator(val gedcom: Gedcom) {
                     }
                 }
             }
-            afs.forEach { (af, adopted) -> collectUnclesRecursive(af, distance + 1, adopted) }
+            afs.forEach { (af, adopted) -> collectUnclesRecursive(af, branchLevel + 1, adopted) }
         }
         fathers.forEach { (f, adopted) -> collectUnclesRecursive(f, 2, adopted) }
 
@@ -711,44 +708,43 @@ class InheritanceCalculator(val gedcom: Gedcom) {
     }
 
     private fun findPriorityMaleAgnates(heirs: List<Heir>): List<Heir> {
-        val aliveAsabah = heirs.filter { !it.isMahjub && it.isAsabah && (it.gender == "M" || it.role == HeirRole.LIBERATOR) }
-        if (aliveAsabah.isEmpty()) return emptyList()
+        return getPriorityAgnates(heirs.filter { !it.isMahjub && it.isAsabah && (it.gender == "M" || it.role == HeirRole.LIBERATOR) })
+    }
 
-        val priorityGroups = listOf(
-            HeirRole.SON, HeirRole.SON_DESCENDANT,
-            HeirRole.FATHER, HeirRole.PATERNAL_GRANDFATHER,
-            HeirRole.FULL_BROTHER, HeirRole.CONSANGUINE_BROTHER,
-            HeirRole.BROTHER_DESCENDANT, HeirRole.PATERNAL_UNCLE, HeirRole.PATERNAL_UNCLE_DESCENDANT,
-            HeirRole.LIBERATOR
-        )
+    private fun getPriorityAgnates(candidates: List<Heir>): List<Heir> {
+        if (candidates.isEmpty()) return emptyList()
 
-        val sonDescendants = aliveAsabah.filter { it.role == HeirRole.SON_DESCENDANT }
-        val minSonDist = sonDescendants.minOfOrNull { it.distance }
-        val broDescendants = aliveAsabah.filter { it.role == HeirRole.BROTHER_DESCENDANT }
-        val minBroDist = broDescendants.minOfOrNull { it.distance }
-        val uncles = aliveAsabah.filter { it.role == HeirRole.PATERNAL_UNCLE }
-        val minUncleDist = uncles.minOfOrNull { it.distance }
-        val cousinDescendants = aliveAsabah.filter { it.role == HeirRole.PATERNAL_UNCLE_DESCENDANT }
-        val minCousinDist = cousinDescendants.minOfOrNull { it.distance }
-
-        for (role in priorityGroups) {
-            val group = aliveAsabah.filter { h ->
-                when (role) {
-                    HeirRole.SON -> h.role == HeirRole.SON
-                    HeirRole.SON_DESCENDANT -> h.role == HeirRole.SON_DESCENDANT && h.distance == minSonDist
-                    HeirRole.FATHER -> h.role == HeirRole.FATHER
-                    HeirRole.PATERNAL_GRANDFATHER -> h.role == HeirRole.PATERNAL_GRANDFATHER && h.distance == (aliveAsabah.filter { it.role == HeirRole.PATERNAL_GRANDFATHER }.minOfOrNull { it.distance } ?: 0)
-                    HeirRole.FULL_BROTHER -> h.role == HeirRole.FULL_BROTHER
-                    HeirRole.CONSANGUINE_BROTHER -> h.role == HeirRole.CONSANGUINE_BROTHER
-                    HeirRole.BROTHER_DESCENDANT -> h.role == HeirRole.BROTHER_DESCENDANT && h.distance == minBroDist && h.isFull == (broDescendants.filter { it.distance == minBroDist }.any { it.isFull } && h.isFull)
-                    HeirRole.PATERNAL_UNCLE -> h.role == HeirRole.PATERNAL_UNCLE && h.distance == minUncleDist && h.isFull == (uncles.filter { it.distance == minUncleDist }.any { it.isFull } && h.isFull)
-                    HeirRole.PATERNAL_UNCLE_DESCENDANT -> h.role == HeirRole.PATERNAL_UNCLE_DESCENDANT && h.distance == minCousinDist && h.isFull == (cousinDescendants.filter { it.distance == minCousinDist }.any { it.isFull } && h.isFull)
-                    HeirRole.LIBERATOR -> h.role == HeirRole.LIBERATOR
-                    else -> false
-                }
-            }
-            if (group.isNotEmpty()) return group
+        // 1. Descendants (Branch 0)
+        val branch0 = candidates.filter { it.branchLevel == 0 }.sortedBy { it.degree }
+        if (branch0.isNotEmpty()) {
+            val minDeg = branch0.first().degree
+            return branch0.filter { it.degree == minDeg }
         }
+
+        // 2. Direct Paternal Ascendants (Branch -1)
+        val branchMinus1 = candidates.filter { it.branchLevel == -1 }.sortedBy { it.degree }
+        if (branchMinus1.isNotEmpty()) {
+            val minDeg = branchMinus1.first().degree
+            return branchMinus1.filter { it.degree == minDeg }
+        }
+
+        // 3. Collaterals - remonter par ancêtre paternel
+        val maxBranch = candidates.maxOfOrNull { it.branchLevel } ?: 0
+        for (b in 1..maxBranch) {
+            val branchHeirs = candidates.filter { it.branchLevel == b }.sortedBy { it.degree }
+            if (branchHeirs.isNotEmpty()) {
+                val minDeg = branchHeirs.first().degree
+                val sameDeg = branchHeirs.filter { it.degree == minDeg }
+                val fulls = sameDeg.filter { it.isFull }
+                if (fulls.isNotEmpty()) return fulls
+                return sameDeg
+            }
+        }
+
+        // 4. Liberator
+        val liberators = candidates.filter { it.role == HeirRole.LIBERATOR }
+        if (liberators.isNotEmpty()) return liberators
+
         return emptyList()
     }
 
@@ -787,7 +783,7 @@ class InheritanceCalculator(val gedcom: Gedcom) {
                     }
                 }
                 HeirRole.FULL_BROTHER, HeirRole.FULL_SISTER, HeirRole.CONSANGUINE_BROTHER, HeirRole.CONSANGUINE_SISTER, HeirRole.UTERINE_BROTHER, HeirRole.UTERINE_SISTER -> {
-                    if (hasMaleDescendant || father != null) { h.isMahjub = true; h.explanation = "mahjub_by_male_descendant" }
+                    if (hasMaleDescendant || father != null || heirs.any { it.role == HeirRole.PATERNAL_GRANDFATHER && !it.isMahjub }) { h.isMahjub = true; h.explanation = "mahjub_by_stronger_heir" }
                     
                     if (h.role in listOf(HeirRole.CONSANGUINE_BROTHER, HeirRole.CONSANGUINE_SISTER)) {
                         if (fb != null) { h.isMahjub = true; h.explanation = "mahjub_by_full_brother" }
@@ -992,56 +988,7 @@ class InheritanceCalculator(val gedcom: Gedcom) {
     }
 
     private fun findPriorityAsabahHeirs(heirs: List<Heir>): List<Heir> {
-        val aliveAsabah = heirs.filter { !it.isMahjub && it.isAsabah }
-        if (aliveAsabah.isEmpty()) return emptyList()
-
-        val priorityGroups = listOf(
-            HeirRole.SON, HeirRole.DAUGHTER, HeirRole.SON_DESCENDANT,
-            HeirRole.FATHER, HeirRole.PATERNAL_GRANDFATHER,
-            HeirRole.FULL_BROTHER, HeirRole.FULL_SISTER,
-            HeirRole.CONSANGUINE_BROTHER, HeirRole.CONSANGUINE_SISTER,
-            HeirRole.BROTHER_DESCENDANT, HeirRole.PATERNAL_UNCLE, HeirRole.PATERNAL_UNCLE_DESCENDANT,
-            HeirRole.LIBERATOR
-        )
-
-        val sonDescendants = aliveAsabah.filter { it.role == HeirRole.SON_DESCENDANT }
-        val minSonDist = sonDescendants.minOfOrNull { it.distance }
-        val broDescendants = aliveAsabah.filter { it.role == HeirRole.BROTHER_DESCENDANT }
-        val minBroDist = broDescendants.minOfOrNull { it.distance }
-        val uncles = aliveAsabah.filter { it.role == HeirRole.PATERNAL_UNCLE }
-        val minUncleDist = uncles.minOfOrNull { it.distance }
-        val cousinDescendants = aliveAsabah.filter { it.role == HeirRole.PATERNAL_UNCLE_DESCENDANT }
-        val minCousinDist = cousinDescendants.minOfOrNull { it.distance }
-
-        for (role in priorityGroups) {
-            val group = aliveAsabah.filter { h ->
-                when (role) {
-                    HeirRole.SON -> h.role == HeirRole.SON
-                    HeirRole.DAUGHTER -> h.role == HeirRole.DAUGHTER
-                    HeirRole.SON_DESCENDANT -> h.role == HeirRole.SON_DESCENDANT && h.distance == minSonDist
-                    HeirRole.FATHER -> h.role == HeirRole.FATHER
-                    HeirRole.PATERNAL_GRANDFATHER -> h.role == HeirRole.PATERNAL_GRANDFATHER && h.distance == (aliveAsabah.filter { it.role == HeirRole.PATERNAL_GRANDFATHER }.minOfOrNull { it.distance } ?: 0)
-                    HeirRole.FULL_BROTHER -> h.role == HeirRole.FULL_BROTHER
-                    HeirRole.FULL_SISTER -> h.role == HeirRole.FULL_SISTER
-                    HeirRole.CONSANGUINE_BROTHER -> h.role == HeirRole.CONSANGUINE_BROTHER
-                    HeirRole.CONSANGUINE_SISTER -> h.role == HeirRole.CONSANGUINE_SISTER
-                    HeirRole.BROTHER_DESCENDANT -> h.role == HeirRole.BROTHER_DESCENDANT && h.distance == minBroDist && h.isFull == (broDescendants.filter { it.distance == minBroDist }.any { it.isFull } && h.isFull)
-                    HeirRole.PATERNAL_UNCLE -> h.role == HeirRole.PATERNAL_UNCLE && h.distance == minUncleDist && h.isFull == (uncles.filter { it.distance == minUncleDist }.any { it.isFull } && h.isFull)
-                    HeirRole.PATERNAL_UNCLE_DESCENDANT -> h.role == HeirRole.PATERNAL_UNCLE_DESCENDANT && h.distance == minCousinDist && h.isFull == (cousinDescendants.filter { it.distance == minCousinDist }.any { it.isFull } && h.isFull)
-                    HeirRole.LIBERATOR -> h.role == HeirRole.LIBERATOR
-                    else -> false
-                }
-            }
-            if (group.isNotEmpty()) {
-                if (role == HeirRole.SON || role == HeirRole.DAUGHTER) return aliveAsabah.filter { it.role == HeirRole.SON || it.role == HeirRole.DAUGHTER }
-                if (role == HeirRole.SON_DESCENDANT) return aliveAsabah.filter { it.role == HeirRole.SON_DESCENDANT && it.distance == minSonDist }
-                if (role == HeirRole.FULL_BROTHER || role == HeirRole.FULL_SISTER) return aliveAsabah.filter { it.role == HeirRole.FULL_BROTHER || it.role == HeirRole.FULL_SISTER }
-                if (role == HeirRole.CONSANGUINE_BROTHER || role == HeirRole.CONSANGUINE_SISTER) return aliveAsabah.filter { it.role == HeirRole.CONSANGUINE_BROTHER || it.role == HeirRole.CONSANGUINE_SISTER }
-                if (role == HeirRole.LIBERATOR) return aliveAsabah.filter { it.role == HeirRole.LIBERATOR }
-                return group
-            }
-        }
-        return emptyList()
+        return getPriorityAgnates(heirs.filter { !it.isMahjub && it.isAsabah })
     }
 
     private fun handleRadd(heirs: List<Heir>, isMushtarakah: Boolean): CalculationStep {
