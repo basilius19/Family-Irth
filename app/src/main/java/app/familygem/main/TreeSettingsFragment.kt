@@ -33,6 +33,7 @@ class TreeSettingsFragment : BaseFragment(R.layout.tree_settings_fragment) {
     override fun onCreateView(inflater: LayoutInflater, container: ViewGroup?, savedInstanceState: Bundle?): View? {
         binding = TreeSettingsFragmentBinding.inflate(inflater, container, false)
         interfacer = { insets -> binding.root.updatePadding(insets.left, 0, insets.right, insets.bottom) }
+        (requireActivity() as? MainActivity)?.lastInsets?.let { interfacer?.invoke(it) }
         return binding.root
     }
 

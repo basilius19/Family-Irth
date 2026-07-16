@@ -166,6 +166,7 @@ class DiagramFragment : BaseFragment(R.layout.diagram_fragment) {
             binding.diagramHamburger.updateLayoutParams<ViewGroup.MarginLayoutParams> { leftMargin = insets.left; topMargin = insets.top }
             binding.diagramOptions.updateLayoutParams<ViewGroup.MarginLayoutParams> { topMargin = insets.top; rightMargin = insets.right }
         }
+        (requireActivity() as? MainActivity)?.lastInsets?.let { interfacer?.invoke(it) }
         return binding.root
     }
 

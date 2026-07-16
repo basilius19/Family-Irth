@@ -7,6 +7,7 @@ import android.view.Menu
 import android.view.MenuInflater
 import android.view.MenuItem
 import android.view.View
+import android.view.ViewGroup
 import android.widget.Button
 import android.widget.ImageView
 import android.widget.TextView
@@ -15,8 +16,10 @@ import androidx.activity.SystemBarStyle
 import androidx.activity.enableEdgeToEdge
 import androidx.appcompat.app.ActionBarDrawerToggle
 import androidx.appcompat.app.AppCompatActivity
+import androidx.core.graphics.Insets
 import androidx.core.view.GravityCompat
 import androidx.core.view.MenuProvider
+import androidx.core.view.updateLayoutParams
 import androidx.fragment.app.FragmentManager
 import app.familygem.Global
 import app.familygem.R
@@ -28,6 +31,7 @@ import app.familygem.databinding.MainActivityBinding
 import app.familygem.detail.MediaActivity
 import app.familygem.util.FileUtil.showImage
 import app.familygem.util.GedcomScripts
+import app.familygem.util.InsetsUtil
 import app.familygem.util.TreeUtil
 import app.familygem.visitor.FindStack
 import app.familygem.visitor.MediaList
@@ -41,6 +45,7 @@ class MainActivity : AppCompatActivity(), NavigationView.OnNavigationItemSelecte
     private var _frontFragment: BaseFragment? = null
     val frontFragment: BaseFragment
         get() = _frontFragment!!
+    var lastInsets: Insets? = null
 
     private val menuIds: List<Int> = listOf(
         R.id.menu_diagram, R.id.menu_persons, R.id.menu_families, R.id.menu_media, R.id.menu_notes,
@@ -60,7 +65,16 @@ class MainActivity : AppCompatActivity(), NavigationView.OnNavigationItemSelecte
         super.onCreate(savedInstanceState)
         binding = MainActivityBinding.inflate(layoutInflater)
         setContentView(binding.root)
+        setSupportActionBar(binding.mainToolbar)
         manager = supportFragmentManager
+
+        InsetsUtil(binding.root) { insets ->
+            lastInsets = insets
+            binding.mainToolbar.updateLayoutParams<ViewGroup.MarginLayoutParams> {
+                topMargin = insets.top
+            }
+            _frontFragment?.interfacer?.invoke(insets)
+        }
 
         val toggle = ActionBarDrawerToggle(this, binding.mainLayout, binding.mainToolbar, R.string.drawer_open, R.string.drawer_close)
         binding.mainLayout.addDrawerListener(toggle)
@@ -69,11 +83,12 @@ class MainActivity : AppCompatActivity(), NavigationView.OnNavigationItemSelecte
 
         addMenuProvider(object : MenuProvider {
             override fun onCreateMenu(menu: Menu, inflater: MenuInflater) {
-                binding.mainToolbar.apply {
-                    visibility = if (frontFragment is DiagramFragment) View.GONE else View.VISIBLE
-                    post {
-                        menu.clear()
-                        if (Global.gc != null) frontFragment.updateToolbar(supportActionBar!!, menu, inflater)
+                post {
+                    menu.clear()
+                    if (Global.gc != null) {
+                        supportActionBar?.let {
+                            frontFragment.updateToolbar(it, menu, inflater)
+                        }
                     }
                 }
             }
@@ -154,6 +169,8 @@ class MainActivity : AppCompatActivity(), NavigationView.OnNavigationItemSelecte
             .addToBackStack(null)
             .commit()
         _frontFragment = fragment
+        binding.mainToolbar.visibility = if (fragment is DiagramFragment) View.GONE else View.VISIBLE
+        lastInsets?.let { fragment.interfacer?.invoke(it) }
         post {
             refreshToolbar()
             selectMenuItem()

@@ -76,6 +76,7 @@ abstract class BaseFragment(layout: Int) : Fragment(layout) {
             recyclerView.updatePadding(insets.left + morePadding, morePadding, insets.right + morePadding, bottomPadding)
             fastScroller?.setPadding(insets.left, 0, insets.right, bottomPadding)
         }
+        (requireActivity() as? MainActivity)?.lastInsets?.let { interfacer?.invoke(it) }
     }
 
     // Called almost every time a fragment is displayed, except onBackPressed from another BaseFragment
