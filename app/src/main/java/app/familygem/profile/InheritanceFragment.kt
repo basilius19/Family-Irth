@@ -383,6 +383,7 @@ class InheritanceFragment : BaseFragment() {
             "excluded_by_religion" -> R.string.excluded_by_religion
             "excluded_by_slavery" -> R.string.excluded_by_slavery
             "excluded_by_adoption" -> R.string.excluded_by_adoption
+            "excluded_by_foster" -> R.string.excluded_by_foster
             "husband_with_children" -> R.string.husband_with_children
             "husband_no_children" -> R.string.husband_no_children
             "wife_with_children" -> R.string.wife_with_children

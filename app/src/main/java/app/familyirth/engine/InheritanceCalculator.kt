@@ -29,7 +29,8 @@ class InheritanceCalculator(val gedcom: Gedcom) {
         var explanation: String = "",
         var isFull: Boolean = true,
         var isPaternal: Boolean = true,
-        var isAdopted: Boolean = false,
+        var isNonBlood: Boolean = false,
+        var nonBloodType: String? = null,
         var branchLevel: Int = 0,
         var degree: Int = 1,
     )
@@ -96,7 +97,8 @@ class InheritanceCalculator(val gedcom: Gedcom) {
         var partAzawjiyah: Long = -1,
         var partArradiyah: Long = -1,
         var partInAslBeforeRadd: Long = -1,
-        var isAdopted: Boolean = false
+        var isNonBlood: Boolean = false,
+        var nonBloodType: String? = null
     )
 
     fun calculate(deceased: Person): CalculationResult {
@@ -114,9 +116,9 @@ class InheritanceCalculator(val gedcom: Gedcom) {
 
         // Heirs status check
         heirs.forEach { h ->
-            if (h.isAdopted) {
+            if (h.isNonBlood) {
                 h.isMahjub = true
-                h.explanation = "excluded_by_adoption"
+                h.explanation = if (h.nonBloodType == "foster") "excluded_by_foster" else "excluded_by_adoption"
             } else if (!isMuslim(h.person)) {
                 h.isMahjub = true
                 h.explanation = "excluded_by_religion"
@@ -376,7 +378,10 @@ class InheritanceCalculator(val gedcom: Gedcom) {
                 finalBase,
                 h.groupId,
                 h.explanation
-            ).apply { isAdopted = h.isAdopted }
+            ).apply { 
+                isNonBlood = h.isNonBlood
+                nonBloodType = h.nonBloodType
+            }
             
             if (h.groupId == -1) {
                 hs.partInAslBeforeRadd = partsOnOriginalAslBeforeRadd[h.person] ?: -1L
@@ -416,9 +421,9 @@ class InheritanceCalculator(val gedcom: Gedcom) {
         val traversed = mutableSetOf<String>()
         traversed.add(deceased.id)
 
-        fun addHeir(p: Person, role: HeirRole, distance: Int, isFull: Boolean = true, isPaternal: Boolean = true, isAdopted: Boolean = false, branchLevel: Int = 0, degree: Int = 1): Heir? {
+        fun addHeir(p: Person, role: HeirRole, distance: Int, isFull: Boolean = true, isPaternal: Boolean = true, isNonBlood: Boolean = false, nonBloodType: String? = null, branchLevel: Int = 0, degree: Int = 1): Heir? {
             if (p.id !in livingHeirIds && !U.isDead(p)) {
-                val h = Heir(p, role, getPersonSex(p), distance, isFull = isFull, isPaternal = isPaternal, isAdopted = isAdopted, branchLevel = branchLevel, degree = degree)
+                val h = Heir(p, role, getPersonSex(p), distance, isFull = isFull, isPaternal = isPaternal, isNonBlood = isNonBlood, nonBloodType = nonBloodType, branchLevel = branchLevel, degree = degree)
                 heirs.add(h)
                 livingHeirIds.add(p.id)
                 return h
@@ -436,19 +441,20 @@ class InheritanceCalculator(val gedcom: Gedcom) {
         }
 
         // 2. Descendants (wa in nazal)
-        fun collectDescendants(parent: Person, distance: Int, isAdoptedPath: Boolean = false) {
+        fun collectDescendants(parent: Person, distance: Int, isNonBloodPath: Boolean = false, nonBloodTypePath: String? = null) {
             val isParentMale = getPersonSex(parent) == "M"
             getSpouseFamiliesRobust(parent).forEach { fam ->
                 if (!isParentMale || U.areMarried(fam)) { // Children from zina only inherit from mother
                     getFamilyChildren(fam).forEach { child ->
                         if (child.id !in traversed) {
                             traversed.add(child.id)
-                            val currentlyAdopted = isAdoptedPath || isAdopted(child, fam)
+                            val currentlyNonBlood = isNonBloodPath || isNonBlood(child, fam)
+                            val currentlyNonBloodType = nonBloodTypePath ?: getNonBloodType(child, fam)
                             val isMale = getPersonSex(child) == "M"
                             val role = if (distance == 1) (if (isMale) HeirRole.SON else HeirRole.DAUGHTER) else HeirRole.SON_DESCENDANT
-                            addHeir(child, role, distance, isAdopted = currentlyAdopted, branchLevel = 0, degree = distance)
+                            addHeir(child, role, distance, isNonBlood = currentlyNonBlood, nonBloodType = currentlyNonBloodType, branchLevel = 0, degree = distance)
                             if (isMale && (U.isDead(child) || !isMuslim(child) || isSlave(child))) {
-                                collectDescendants(child, distance + 1, currentlyAdopted)
+                                collectDescendants(child, distance + 1, currentlyNonBlood, currentlyNonBloodType)
                             }
                         }
                     }
@@ -457,45 +463,48 @@ class InheritanceCalculator(val gedcom: Gedcom) {
         }
         collectDescendants(deceased, 1)
 
-        val hasMaleDescendant = heirs.any { (it.role == HeirRole.SON || (it.role == HeirRole.SON_DESCENDANT && it.gender == "M")) && isMuslim(it.person) && !isSlave(it.person) && !it.isAdopted }
+        val hasMaleDescendant = heirs.any { (it.role == HeirRole.SON || (it.role == HeirRole.SON_DESCENDANT && it.gender == "M")) && isMuslim(it.person) && !isSlave(it.person) && !it.isNonBlood }
 
         // 3. Ascendants (wa in 'ala)
         val parentFamilies = getParentFamiliesRobust(deceased)
-        val fathers = mutableListOf<Pair<Person, Boolean>>()
-        val mothers = mutableListOf<Pair<Person, Boolean>>()
+        val fathers = mutableListOf<Triple<Person, Boolean, String?>>()
+        val mothers = mutableListOf<Triple<Person, Boolean, String?>>()
         parentFamilies.forEach { fam ->
-            val adopted = isAdopted(deceased, fam)
-            getFamilyHusbands(fam).forEach { fathers.add(it to adopted) }
-            getFamilyWives(fam).forEach { mothers.add(it to adopted) }
+            val nonBlood = isNonBlood(deceased, fam)
+            val nonBloodType = getNonBloodType(deceased, fam)
+            getFamilyHusbands(fam).forEach { fathers.add(Triple(it, nonBlood, nonBloodType)) }
+            getFamilyWives(fam).forEach { mothers.add(Triple(it, nonBlood, nonBloodType)) }
         }
 
-        fathers.distinctBy { it.first.id }.forEach { (f, adopted) -> addHeir(f, HeirRole.FATHER, 1, isAdopted = adopted, branchLevel = -1, degree = 1) }
-        mothers.distinctBy { it.first.id }.forEach { (m, adopted) -> addHeir(m, HeirRole.MOTHER, 1, isAdopted = adopted, branchLevel = -1, degree = 1) }
+        fathers.distinctBy { it.first.id }.forEach { (f, nonBlood, nonBloodType) -> addHeir(f, HeirRole.FATHER, 1, isNonBlood = nonBlood, nonBloodType = nonBloodType, branchLevel = -1, degree = 1) }
+        mothers.distinctBy { it.first.id }.forEach { (m, nonBlood, nonBloodType) -> addHeir(m, HeirRole.MOTHER, 1, isNonBlood = nonBlood, nonBloodType = nonBloodType, branchLevel = -1, degree = 1) }
 
-        fun collectPaternalAncestors(current: Person, distance: Int, isAdoptedPath: Boolean) {
+        fun collectPaternalAncestors(current: Person, distance: Int, isNonBloodPath: Boolean, nonBloodTypePath: String?) {
             getParentFamiliesRobust(current).filter { U.areMarried(it) }.forEach { fam ->
-                val currentlyAdopted = isAdoptedPath || isAdopted(current, fam)
+                val currentlyNonBlood = isNonBloodPath || isNonBlood(current, fam)
+                val currentlyNonBloodType = nonBloodTypePath ?: getNonBloodType(current, fam)
                 getFamilyHusbands(fam).forEach { f ->
                     if (f.id !in traversed) {
                         traversed.add(f.id)
-                        addHeir(f, HeirRole.PATERNAL_GRANDFATHER, distance, isAdopted = currentlyAdopted, branchLevel = -1, degree = distance)
-                        collectPaternalAncestors(f, distance + 1, currentlyAdopted)
+                        addHeir(f, HeirRole.PATERNAL_GRANDFATHER, distance, isNonBlood = currentlyNonBlood, nonBloodType = currentlyNonBloodType, branchLevel = -1, degree = distance)
+                        collectPaternalAncestors(f, distance + 1, currentlyNonBlood, currentlyNonBloodType)
                     }
                 }
             }
         }
-        fathers.forEach { (f, adopted) -> collectPaternalAncestors(f, 2, adopted) }
+        fathers.forEach { (f, nonBlood, nonBloodType) -> collectPaternalAncestors(f, 2, nonBlood, nonBloodType) }
 
-        fun collectGrandmothers(current: Person, distance: Int, maternal: Boolean, isAdoptedPath: Boolean) {
+        fun collectGrandmothers(current: Person, distance: Int, maternal: Boolean, isNonBloodPath: Boolean, nonBloodTypePath: String?) {
             getParentFamiliesRobust(current).forEach { fam ->
                 val isMarried = U.areMarried(fam)
-                val currentlyAdopted = isAdoptedPath || isAdopted(current, fam)
+                val currentlyNonBlood = isNonBloodPath || isNonBlood(current, fam)
+                val currentlyNonBloodType = nonBloodTypePath ?: getNonBloodType(current, fam)
                 getFamilyWives(fam).forEach { m ->
                     if (m.id !in traversed) {
                         if (maternal || isMarried) {
                             traversed.add(m.id)
-                            addHeir(m, HeirRole.GRANDMOTHER, distance, isPaternal = !maternal, isAdopted = currentlyAdopted, branchLevel = -1, degree = distance)
-                            collectGrandmothers(m, distance + 1, maternal, currentlyAdopted)
+                            addHeir(m, HeirRole.GRANDMOTHER, distance, isPaternal = !maternal, isNonBlood = currentlyNonBlood, nonBloodType = currentlyNonBloodType, branchLevel = -1, degree = distance)
+                            collectGrandmothers(m, distance + 1, maternal, currentlyNonBlood, currentlyNonBloodType)
                         }
                     }
                 }
@@ -503,18 +512,18 @@ class InheritanceCalculator(val gedcom: Gedcom) {
                     if (f.id !in traversed) {
                         if (!maternal && isMarried) {
                             traversed.add(f.id)
-                            collectGrandmothers(f, distance + 1, maternal, currentlyAdopted)
+                            collectGrandmothers(f, distance + 1, maternal, currentlyNonBlood, currentlyNonBloodType)
                         }
                     }
                 }
             }
         }
-        mothers.forEach { (m, adopted) -> collectGrandmothers(m, distance = 2, maternal = true, isAdoptedPath = adopted) }
-        fathers.forEach { (f, adopted) -> collectGrandmothers(f, distance = 2, maternal = false, isAdoptedPath = adopted) }
+        mothers.forEach { (m, nonBlood, nonBloodType) -> collectGrandmothers(m, distance = 2, maternal = true, isNonBloodPath = nonBlood, nonBloodTypePath = nonBloodType) }
+        fathers.forEach { (f, nonBlood, nonBloodType) -> collectGrandmothers(f, distance = 2, maternal = false, isNonBloodPath = nonBlood, nonBloodTypePath = nonBloodType) }
 
         // 4. Collaterals
-        val siblings = mutableSetOf<Triple<Person, Boolean, Boolean>>() // Person, isAdoptedFromFather, isAdoptedFromMother
-        fathers.forEach { (p, adopted) ->
+        val siblings = mutableSetOf<Triple<Person, Boolean, String?>>() // Person, isNonBloodFromFather, nonBloodType
+        fathers.forEach { (p, nonBlood, nonBloodType) ->
             val isFather = getPersonSex(p) == "M"
             getSpouseFamiliesRobust(p).forEach { fam ->
                 if (!isFather || U.areMarried(fam)) {
@@ -522,29 +531,29 @@ class InheritanceCalculator(val gedcom: Gedcom) {
                         val existing = siblings.find { it.first.id == child.id }
                         if (existing != null) {
                             siblings.remove(existing)
-                            siblings.add(Triple(child, existing.second || adopted, existing.third))
+                            siblings.add(Triple(child, existing.second || nonBlood, existing.third ?: nonBloodType))
                         } else {
-                            siblings.add(Triple(child, adopted, false))
+                            siblings.add(Triple(child, nonBlood, nonBloodType))
                         }
                     }
                 }
             }
         }
-        mothers.forEach { (p, adopted) ->
+        mothers.forEach { (p, nonBlood, nonBloodType) ->
             getSpouseFamiliesRobust(p).forEach { fam ->
                 getFamilyChildren(fam).filter { it.id != deceased.id }.forEach { child ->
                     val existing = siblings.find { it.first.id == child.id }
                     if (existing != null) {
                         siblings.remove(existing)
-                        siblings.add(Triple(child, existing.second, existing.third || adopted))
+                        siblings.add(Triple(child, existing.second, existing.third ?: nonBloodType))
                     } else {
-                        siblings.add(Triple(child, false, adopted))
+                        siblings.add(Triple(child, false, nonBloodType))
                     }
                 }
             }
         }
 
-        siblings.filter { !U.isDead(it.first) }.forEach { (s, adoptedF, adoptedM) ->
+        siblings.filter { !U.isDead(it.first) }.forEach { (s, nonBloodF, nonBloodTypeM) ->
             val sParentFams = getParentFamiliesRobust(s)
             val sFathers = sParentFams.filter { U.areMarried(it) }.flatMap { getFamilyHusbands(it) }
             val sMothers = sParentFams.flatMap { getFamilyWives(it) }
@@ -553,14 +562,37 @@ class InheritanceCalculator(val gedcom: Gedcom) {
             val isConsSib = fathers.any { it.first in sFathers } && mothers.none { it.first in sMothers }
             val isUterineSib = mothers.any { it.first in sMothers } && (fathers.isEmpty() || fathers.none { it.first in sFathers })
 
-            val isAdoptedRelation = when {
-                isFullSib -> adoptedF || adoptedM || sParentFams.any { fam -> 
-                    val fAdopted = getFamilyHusbands(fam).any { it.id in fathers.map { it.first.id } } && isAdopted(s, fam)
-                    val mAdopted = getFamilyWives(fam).any { it.id in mothers.map { it.first.id } } && isAdopted(s, fam)
-                    fAdopted || mAdopted
+            var nonBloodType: String? = null
+            val isNonBloodRelation = when {
+                isFullSib -> {
+                    val f = fathers.find { it.first in sFathers }
+                    val m = mothers.find { it.first in sMothers }
+                    val fNonBlood = f?.second == true
+                    val mNonBlood = m?.second == true
+                    val sNonBlood = sParentFams.any { fam -> 
+                        (getFamilyHusbands(fam).any { it.id == f?.first?.id } || getFamilyWives(fam).any { it.id == m?.first?.id }) && isNonBlood(s, fam)
+                    }
+                    if (fNonBlood) nonBloodType = f?.third
+                    else if (mNonBlood) nonBloodType = m?.third
+                    else if (sNonBlood) nonBloodType = getNonBloodType(s, sParentFams.first { isNonBlood(s, it) })
+                    fNonBlood || mNonBlood || sNonBlood
                 }
-                isConsSib -> adoptedF || sParentFams.any { fam -> getFamilyHusbands(fam).any { it.id in fathers.map { it.first.id } } && isAdopted(s, fam) }
-                isUterineSib -> adoptedM || sParentFams.any { fam -> getFamilyWives(fam).any { it.id in mothers.map { it.first.id } } && isAdopted(s, fam) }
+                isConsSib -> {
+                    val f = fathers.find { it.first in sFathers }
+                    val fNonBlood = f?.second == true
+                    val sNonBlood = sParentFams.any { fam -> getFamilyHusbands(fam).any { it.id == f?.first?.id } && isNonBlood(s, fam) }
+                    if (fNonBlood) nonBloodType = f?.third
+                    else if (sNonBlood) nonBloodType = getNonBloodType(s, sParentFams.first { isNonBlood(s, it) })
+                    fNonBlood || sNonBlood
+                }
+                isUterineSib -> {
+                    val m = mothers.find { it.first in sMothers }
+                    val mNonBlood = m?.second == true
+                    val sNonBlood = sParentFams.any { fam -> getFamilyWives(fam).any { it.id == m?.first?.id } && isNonBlood(s, fam) }
+                    if (mNonBlood) nonBloodType = m?.third
+                    else if (sNonBlood) nonBloodType = getNonBloodType(s, sParentFams.first { isNonBlood(s, it) })
+                    mNonBlood || sNonBlood
+                }
                 else -> false
             }
 
@@ -573,11 +605,11 @@ class InheritanceCalculator(val gedcom: Gedcom) {
             }
             
             role?.let {
-                addHeir(s, it, 1, isFull = (it == HeirRole.FULL_BROTHER || it == HeirRole.FULL_SISTER), isAdopted = isAdoptedRelation, branchLevel = 1, degree = 1)
+                addHeir(s, it, 1, isFull = (it == HeirRole.FULL_BROTHER || it == HeirRole.FULL_SISTER), isNonBlood = isNonBloodRelation, nonBloodType = nonBloodType, branchLevel = 1, degree = 1)
             }
         }
 
-        siblings.forEach { (s, adoptedF, adoptedM) ->
+        siblings.forEach { (s, nonBloodF, nonBloodTypeM) ->
             if (s.id !in traversed) {
                 traversed.add(s.id)
                 val sParentFams = getParentFamiliesRobust(s)
@@ -588,44 +620,48 @@ class InheritanceCalculator(val gedcom: Gedcom) {
                 val isCons = fathers.any { it.first in sFathers } && mothers.none { it.first in sMothers }
                 
                 if (isFull || isCons) {
-                    val isAdoptedRelation = if (isFull) (adoptedF || adoptedM) else adoptedF
-                    fun collectBroDesc(parent: Person, dist: Int, isAdoptedPath: Boolean) {
+                    val f = fathers.find { it.first in sFathers }
+                    val isNonBloodRelation = f?.second == true
+                    val nonBloodType = f?.third
+                    fun collectBroDesc(parent: Person, dist: Int, isNonBloodPath: Boolean, nonBloodTypePath: String?) {
                         val isParMale = getPersonSex(parent) == "M"
                         getSpouseFamiliesRobust(parent).forEach { fam ->
                             if (!isParMale || U.areMarried(fam)) {
                                 getFamilyChildren(fam).forEach { child ->
                                     if (child.id !in traversed) {
                                         traversed.add(child.id)
-                                        val currentlyAdopted = isAdoptedPath || isAdopted(child, fam)
+                                        val currentlyNonBlood = isNonBloodPath || isNonBlood(child, fam)
+                                        val currentlyNonBloodType = nonBloodTypePath ?: getNonBloodType(child, fam)
                                         if (getPersonSex(child) == "M") {
-                                            addHeir(child, HeirRole.BROTHER_DESCENDANT, dist, isFull = isFull, isAdopted = currentlyAdopted, branchLevel = 1, degree = dist)
-                                            if (U.isDead(child) || !isMuslim(child) || isSlave(child)) collectBroDesc(child, dist + 1, currentlyAdopted)
+                                            addHeir(child, HeirRole.BROTHER_DESCENDANT, dist, isFull = isFull, isNonBlood = currentlyNonBlood, nonBloodType = currentlyNonBloodType, branchLevel = 1, degree = dist)
+                                            if (U.isDead(child) || !isMuslim(child) || isSlave(child)) collectBroDesc(child, dist + 1, currentlyNonBlood, currentlyNonBloodType)
                                         }
                                     }
                                 }
                             }
                         }
                     }
-                    collectBroDesc(s, 2, isAdoptedRelation)
+                    collectBroDesc(s, 2, isNonBloodRelation, nonBloodType)
                 }
             }
         }
 
         val unclesAncestorsTraversed = mutableSetOf<String>()
-        fun collectUnclesRecursive(ancestor: Person, branchLevel: Int, isAdoptedPath: Boolean) {
+        fun collectUnclesRecursive(ancestor: Person, branchLevel: Int, isNonBloodPath: Boolean, nonBloodTypePath: String?) {
             if (ancestor.id in unclesAncestorsTraversed) return
             unclesAncestorsTraversed.add(ancestor.id)
 
             val parentFams = getParentFamiliesRobust(ancestor)
-            val afs = mutableListOf<Pair<Person, Boolean>>()
-            val ams = mutableListOf<Pair<Person, Boolean>>()
+            val afs = mutableListOf<Triple<Person, Boolean, String?>>()
+            val ams = mutableListOf<Triple<Person, Boolean, String?>>()
             parentFams.forEach { fam ->
-                val adopted = isAdoptedPath || isAdopted(ancestor, fam)
-                getFamilyHusbands(fam).filter { U.areMarried(fam) }.forEach { afs.add(it to adopted) }
-                getFamilyWives(fam).forEach { ams.add(it to adopted) }
+                val nonBlood = isNonBloodPath || isNonBlood(ancestor, fam)
+                val nonBloodType = nonBloodTypePath ?: getNonBloodType(ancestor, fam)
+                getFamilyHusbands(fam).filter { U.areMarried(fam) }.forEach { afs.add(Triple(it, nonBlood, nonBloodType)) }
+                getFamilyWives(fam).forEach { ams.add(Triple(it, nonBlood, nonBloodType)) }
             }
             
-            (afs + ams).forEach { (p, pAdopted) ->
+            (afs + ams).forEach { (p, pNonBlood, pNonBloodType) ->
                 val isParMale = getPersonSex(p) == "M"
                 getSpouseFamiliesRobust(p).forEach { fam ->
                     if (!isParMale || U.areMarried(fam)) {
@@ -641,27 +677,29 @@ class InheritanceCalculator(val gedcom: Gedcom) {
                                     val isFull = afs.any { it.first in uFathers } && ams.any { it.first in uMothers }
                                     val isPaternal = afs.any { it.first in uFathers }
                                     if (isPaternal) {
-                                        val uAdopted = pAdopted || isAdopted(u, fam)
-                                        addHeir(u, HeirRole.PATERNAL_UNCLE, branchLevel, isFull = isFull, isAdopted = uAdopted, branchLevel = branchLevel, degree = 1)
+                                        val uNonBlood = pNonBlood || isNonBlood(u, fam)
+                                        val uNonBloodType = pNonBloodType ?: getNonBloodType(u, fam)
+                                        addHeir(u, HeirRole.PATERNAL_UNCLE, branchLevel, isFull = isFull, isNonBlood = uNonBlood, nonBloodType = uNonBloodType, branchLevel = branchLevel, degree = 1)
                                         if (U.isDead(u) || !isMuslim(u) || isSlave(u)) {
-                                            fun collectUncleDesc(par: Person, deg: Int, isAdPath: Boolean) {
+                                            fun collectUncleDesc(par: Person, d: Int, isAdPath: Boolean, adType: String?) {
                                                 val isPmale = getPersonSex(par) == "M"
                                                 getSpouseFamiliesRobust(par).forEach { f2 ->
                                                     if (!isPmale || U.areMarried(f2)) {
                                                         getFamilyChildren(f2).forEach { child ->
                                                             if (child.id !in traversed) {
                                                                 traversed.add(child.id)
-                                                                val curAdopted = isAdPath || isAdopted(child, f2)
+                                                                val curNonBlood = isAdPath || isNonBlood(child, f2)
+                                                                val curNonBloodType = adType ?: getNonBloodType(child, f2)
                                                                 if (getPersonSex(child) == "M") {
-                                                                    addHeir(child, HeirRole.PATERNAL_UNCLE_DESCENDANT, branchLevel, isFull = isFull, isAdopted = curAdopted, branchLevel = branchLevel, degree = deg)
-                                                                    if (U.isDead(child) || !isMuslim(child) || isSlave(child)) collectUncleDesc(child, deg + 1, curAdopted)
+                                                                    addHeir(child, HeirRole.PATERNAL_UNCLE_DESCENDANT, d, isFull = isFull, isNonBlood = curNonBlood, nonBloodType = curNonBloodType, branchLevel = branchLevel, degree = d)
+                                                                    if (U.isDead(child) || !isMuslim(child) || isSlave(child)) collectUncleDesc(child, d + 1, curNonBlood, curNonBloodType)
                                                                 }
                                                             }
                                                         }
                                                     }
                                                 }
                                             }
-                                            collectUncleDesc(u, 2, uAdopted)
+                                            collectUncleDesc(u, 2, uNonBlood, uNonBloodType)
                                         }
                                     }
                                 }
@@ -670,9 +708,9 @@ class InheritanceCalculator(val gedcom: Gedcom) {
                     }
                 }
             }
-            afs.forEach { (af, adopted) -> collectUnclesRecursive(af, branchLevel + 1, adopted) }
+            afs.forEach { (af, nonBlood, nonBloodType) -> collectUnclesRecursive(af, branchLevel + 1, nonBlood, nonBloodType) }
         }
-        fathers.forEach { (f, adopted) -> collectUnclesRecursive(f, 2, adopted) }
+        fathers.forEach { (f, nonBlood, nonBloodType) -> collectUnclesRecursive(f, 2, nonBlood, nonBloodType) }
 
 
         // 5. Al-Walaa (Liberator)
@@ -1167,8 +1205,13 @@ class InheritanceCalculator(val gedcom: Gedcom) {
         return rel == null || rel.equals("Islam", ignoreCase = true)
     }
 
-    private fun isAdopted(child: Person, family: Family): Boolean {
-        return child.parentFamilyRefs.find { it.ref == family.id }?.relationshipType == "adopted"
+    private fun isNonBlood(child: Person, family: Family): Boolean {
+        val type = child.parentFamilyRefs.find { it.ref == family.id }?.relationshipType
+        return type == "adopted" || type == "foster"
+    }
+
+    private fun getNonBloodType(child: Person, family: Family): String? {
+        return child.parentFamilyRefs.find { it.ref == family.id }?.relationshipType
     }
 
     private fun isSlave(p: Person): Boolean {
