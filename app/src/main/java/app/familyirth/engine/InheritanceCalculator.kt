@@ -118,7 +118,11 @@ class InheritanceCalculator(val gedcom: Gedcom) {
         heirs.forEach { h ->
             if (h.isNonBlood) {
                 h.isMahjub = true
-                h.explanation = if (h.nonBloodType == "foster") "excluded_by_foster" else "excluded_by_adoption"
+                h.explanation = when (h.nonBloodType) {
+                    "foster" -> "excluded_by_foster"
+                    "milk" -> "excluded_by_milk"
+                    else -> "excluded_by_adoption"
+                }
             } else if (!isMuslim(h.person)) {
                 h.isMahjub = true
                 h.explanation = "excluded_by_religion"
@@ -1207,7 +1211,7 @@ class InheritanceCalculator(val gedcom: Gedcom) {
 
     private fun isNonBlood(child: Person, family: Family): Boolean {
         val type = child.parentFamilyRefs.find { it.ref == family.id }?.relationshipType
-        return type == "adopted" || type == "foster"
+        return type == "adopted" || type == "foster" || type == "milk"
     }
 
     private fun getNonBloodType(child: Person, family: Family): String? {

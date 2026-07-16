@@ -209,6 +209,7 @@ class RelativesFragment : BaseFragment() {
                     title = when (it?.relationshipType) {
                         PersonUtil.lineageTypes[2] -> R.string.adoptive_family
                         PersonUtil.lineageTypes[3] -> R.string.foster_family
+                        PersonUtil.lineageTypes[4] -> R.string.milk_family
                         else -> R.string.origin_family
                     }
                 }

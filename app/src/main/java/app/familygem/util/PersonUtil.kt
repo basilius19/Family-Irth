@@ -58,8 +58,8 @@ fun Person.delete(): Array<Family> {
 
 object PersonUtil {
 
-    val lineageTexts = arrayOf<String?>(null, "biological", "adopted", "foster", "sealing")
-    val lineageTypes = arrayOf<String?>(null, "birth", "adopted", "foster", "sealing")
+    val lineageTypes = arrayOf<String?>(null, "birth", "adopted", "foster", "milk")
+    private val lineageTextIds = intArrayOf(R.string.undefined, R.string.biological, R.string.adopted, R.string.foster, R.string.milk)
 
     @JvmStatic
     fun placeSmallPerson(layout: LinearLayout, person: Person): View {
@@ -108,7 +108,7 @@ object PersonUtil {
     fun writeLineage(person: Person, family: Family): String {
         return person.parentFamilyRefs.firstOrNull { it.ref == family.id }.let { ref ->
             lineageTypes.indexOf(ref?.relationshipType).let {
-                if (it > 0) " – ${lineageTexts[it]}" else ""
+                if (it > 0) " – ${Global.context.getString(lineageTextIds[it])}" else ""
             }
         }
     }
@@ -116,8 +116,9 @@ object PersonUtil {
     @JvmStatic
     fun chooseLineage(context: Context, person: Person, family: Family) {
         person.parentFamilyRefs.firstOrNull { it.ref == family.id }?.apply {
+            val texts = lineageTextIds.map { context.getString(it) }.toTypedArray()
             lineageTypes.indexOf(relationshipType).let {
-                AlertDialog.Builder(context).setSingleChoiceItems(lineageTexts, it) { dialog, selected ->
+                AlertDialog.Builder(context).setSingleChoiceItems(texts, it) { dialog, selected ->
                     relationshipType = lineageTypes[selected]
                     dialog.dismiss()
                     if (context is ProfileActivity) context.refresh()
