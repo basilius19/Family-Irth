@@ -369,7 +369,7 @@
     <string name="more_premium">اطلاعات بیشتر در مورد نسخه پریمیوم</string>
     <string name="update_playstore">لطفا برنامه Play Store را به روز کنید.</string>
     <string name="get_premium">دریافت نسخه پریمیوم</string>
-    <string name="undefined">تعریف نشده</string>
+    <string name="undefined">غير محدد</string>
     <string name="select_tree">انتخاب درختواره برای ادغام:</string>
     <string name="gedcom_media_zip">GEDCOM با %d مدیا در یک فایل فشرده</string>
     <string name="gedcom_only">فقط فایل GEDCOM</string>

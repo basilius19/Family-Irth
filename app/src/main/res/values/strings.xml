@@ -370,10 +370,9 @@
     <string name="divorce">Divorce</string>
     <string name="lineage">Lineage</string>
     <string name="undefined">Undefined</string>
-    <string name="biological">Biological</string>
-    <string name="adopted">Adopted</string>
-    <string name="foster">Foster</string>
-    <string name="milk">Milk</string>
+    <string name="adopted">adopted</string>
+    <string name="foster">foster</string>
+    <string name="milk">milk</string>
     <string name="milk_family">Milk family</string>
     <string name="really_delete_family">This family will be deleted, but the family members will not be deleted.</string>
     <string name="shared_notes">Shared notes</string>
