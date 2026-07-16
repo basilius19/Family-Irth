@@ -525,6 +525,7 @@
     <string name="excluded_by_adoption">Excluded because adoption is not a blood relation</string>
     <string name="excluded_by_foster">Excluded because fosterage is not a blood relation</string>
     <string name="excluded_by_milk">Excluded because milk kinship is not a blood relation</string>
+    <string name="excluded_by_zina">Excluded because it is an unrecognized relationship (Zina)</string>
     <string name="gharib">Stranger</string>
     <string name="deceased_not_muslim">The deceased is not Muslim, inheritance cannot be calculated according to these rules.</string>
     <string name="deceased_is_slave">The deceased is a slave, inheritance cannot be calculated according to these rules.</string>

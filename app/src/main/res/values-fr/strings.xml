@@ -466,6 +466,7 @@
     <string name="excluded_by_adoption">Exclu car l\'adoption n\'est pas un lien de sang</string>
     <string name="excluded_by_foster">Exclu car l\'accueil (foster) n\'est pas un lien de sang</string>
     <string name="excluded_by_milk">Exclu car le lien de lait n\'est pas un lien de sang</string>
+    <string name="excluded_by_zina">Exclu car issu d\'une relation non reconnue (Zina)</string>
     <string name="gharib">Gharib (étranger)</string>
     <string name="deceased_not_muslim">Le défunt n\'est pas musulman, l\'héritage ne peut pas être calculé selon ces règles.</string>
     <string name="deceased_is_slave">Le défunt est esclave, l\'héritage ne peut pas être calculé selon ces règles.</string>

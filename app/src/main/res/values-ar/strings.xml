@@ -421,6 +421,7 @@
     <string name="excluded_by_slavery">محروم بسبب الرق</string>
     <string name="excluded_by_adoption">محروم لأن التبني ليس صلة دم</string>
     <string name="excluded_by_foster">محروم لأن الرضاعة ليست صلة دم</string>
+    <string name="excluded_by_zina">محروم بسبب علاقة غير معترف بها (زنا)</string>
     <string name="gharib">غريب</string>
     <string name="deceased_not_muslim">المتوفى غير مسلم، لا يمكن حساب الميراث وفق هذه القواعد.</string>
     <string name="husband_with_children">الربع لوجود فرع وارث</string>

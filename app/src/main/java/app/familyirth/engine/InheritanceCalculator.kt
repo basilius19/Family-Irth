@@ -1,11 +1,14 @@
 package app.familyirth.engine
 
+import app.familygem.DateConverter
 import app.familygem.Global
 import app.familygem.U
 import app.familygem.constant.Status
+import org.folg.gedcom.model.EventFact
 import org.folg.gedcom.model.Family
 import org.folg.gedcom.model.Gedcom
 import org.folg.gedcom.model.Person
+import org.joda.time.LocalDate
 
 class InheritanceCalculator(val gedcom: Gedcom) {
 
@@ -38,24 +41,22 @@ class InheritanceCalculator(val gedcom: Gedcom) {
     class Fraction(val numerator: Long, val denominator: Long) {
         fun add(other: Fraction): Fraction {
             val common = lcm(denominator, other.denominator)
-            if (common == 0L) return this
-            val res = Fraction((numerator * (common / denominator)) + (other.numerator * (common / other.denominator)), common)
-            return res.simplify()
+            return Fraction(numerator * (common / denominator) + other.numerator * (common / other.denominator), common).simplify()
         }
 
         fun simplify(): Fraction {
-            if (numerator == 0L) return Fraction(0, 1)
-            val common = gcd(kotlin.math.abs(numerator), kotlin.math.abs(denominator))
-            return Fraction(numerator / common, denominator / common)
+            val common = gcd(numerator, denominator)
+            return if (common == 0L) this else Fraction(numerator / common, denominator / common)
         }
 
-        override fun toString(): String = "$numerator/$denominator"
+        override fun toString(): String = if (numerator == 0L) "0" else "$numerator/$denominator"
 
         companion object {
             fun gcd(a: Long, b: Long): Long = if (b == 0L) a else gcd(b, a % b)
             fun lcm(a: Long, b: Long): Long {
-                if (a == 0L || b == 0L) return 0L
-                return kotlin.math.abs(a * b) / gcd(a, b)
+                if (a == 0L || b == 0L) return 0
+                val res = (a * b) / gcd(a, b)
+                return if (res < 0) Long.MAX_VALUE else res
             }
         }
     }
@@ -66,7 +67,7 @@ class InheritanceCalculator(val gedcom: Gedcom) {
         val type: StepType,
         val base: Long,
         val heirParts: Map<Person, Long>,
-        val originalBase: Long = 0,
+        var originalBase: Long = -1,
         var baseAzawjiyah: Long = -1,
         var baseArradiyah: Long = -1,
         var baseArradiyahOriginal: Long = -1,
@@ -121,6 +122,7 @@ class InheritanceCalculator(val gedcom: Gedcom) {
                 h.explanation = when (h.nonBloodType) {
                     "foster" -> "excluded_by_foster"
                     "milk" -> "excluded_by_milk"
+                    "zina" -> "excluded_by_zina"
                     else -> "excluded_by_adoption"
                 }
             } else if (!isMuslim(h.person)) {
@@ -198,204 +200,103 @@ class InheritanceCalculator(val gedcom: Gedcom) {
                 // those at the bottom take the remainder or nothing.
                 val sharerGroups = livingHeirs.filter { it.share.numerator > 0 }
                     .groupBy { getGroupKey(it, isMushtarakah) }
-
-                val prioritizedGroups = sharerGroups.map { (key, heirs) ->
-                    val h = heirs.first()
-                    val priority = when {
-                        h.role == HeirRole.HUSBAND || h.role == HeirRole.WIFE -> 1
-                        h.role == HeirRole.MOTHER || h.role == HeirRole.FATHER || h.role == HeirRole.GRANDMOTHER || h.role == HeirRole.PATERNAL_GRANDFATHER -> 2
-                        h.role == HeirRole.DAUGHTER -> 3
-                        h.role == HeirRole.SON_DESCENDANT -> 4
-                        h.role == HeirRole.FULL_SISTER -> 5 // User requested Full Sisters priority over Uterines
-                        h.role == HeirRole.CONSANGUINE_SISTER -> 6
-                        key == "uterine_siblings" -> 7
-                        else -> 8
-                    }
-                    Triple(key, priority, heirs)
-                }.groupBy { it.second }.toSortedMap()
-
-                class GroupPart(var num: Long, var den: Long = 1)
-                val finalGroupParts = mutableMapOf<String, GroupPart>()
-                var remaining = originalAsl
-
-                for ((level, groups) in prioritizedGroups) {
-                    val levelRequired = groups.sumOf { it.third.first().share.numerator * (originalAsl / it.third.first().share.denominator) }
-                    if (remaining >= levelRequired) {
-                        groups.forEach { finalGroupParts[it.first] = GroupPart(it.third.first().share.numerator * (originalAsl / it.third.first().share.denominator)) }
-                        remaining -= levelRequired
-                    } else if (remaining > 0) {
-                        groups.forEach { 
-                            val pNum = it.third.first().share.numerator * (originalAsl / it.third.first().share.denominator) * remaining
-                            val pDen = levelRequired
-                            val common = Fraction.gcd(pNum, pDen)
-                            finalGroupParts[it.first] = GroupPart(pNum / common, pDen / common) 
+                    .toList()
+                    .sortedBy { (key, _) -> 
+                        when(key) {
+                            "HUSBAND", "WIFE" -> 1
+                            "MOTHER", "GRANDMOTHER" -> 2
+                            "FATHER", "PATERNAL_GRANDFATHER" -> 3
+                            "descendants" -> 4
+                            "full_siblings" -> 5
+                            "cons_siblings" -> 6
+                            "uterine_siblings" -> 7
+                            else -> 8
                         }
-                        remaining = 0
-                    } else {
-                        groups.forEach { finalGroupParts[it.first] = GroupPart(0) }
                     }
-                }
-
-                var commonDen = 1L
-                finalGroupParts.values.forEach { commonDen = Fraction.lcm(commonDen, it.den) }
-                masalahBase = originalAsl * commonDen
-
-                livingHeirs.forEach { h ->
-                    val gPart = finalGroupParts[getGroupKey(h, isMushtarakah)]
-                    if (gPart != null) {
-                        val groupTotalPart = (gPart.num * (commonDen / gPart.den))
-                        val group = sharerGroups[getGroupKey(h, isMushtarakah)]!!
-                        val middleIndex = group.size / 2
-                        partsOnOriginalAsl[h.person] = if (group.indexOf(h) == middleIndex) groupTotalPart else 0L
-                    } else {
-                        partsOnOriginalAsl[h.person] = 0L
+                
+                masalahBase = originalAsl
+                var remainingParts = originalAsl
+                sharerGroups.forEach { (_, group) ->
+                    val h = group.first()
+                    val groupPartOnAsl = h.share.numerator * (originalAsl / h.share.denominator)
+                    val taken = if (remainingParts >= groupPartOnAsl) groupPartOnAsl else remainingParts
+                    remainingParts -= taken
+                    
+                    val mid = group.size / 2
+                    group.forEachIndexed { idx, it -> 
+                        baseIndividualParts[it.person] = if (idx == mid) taken else 0L
                     }
                 }
             } else {
-                // Awl
+                // Standard Awl (increase base to sum of parts)
                 masalahBase = totalFixedPartsOnOriginalAsl
+                baseIndividualParts.putAll(partsOnOriginalAsl)
             }
         } else if (totalFixedPartsOnOriginalAsl < originalAsl && !hasAsabah) {
-            // Radd
-            raddStep = handleRadd(heirs, isMushtarakah)
-            masalahBase = raddStep!!.base
-            livingHeirs.forEach { h ->
-                partsOnOriginalAsl[h.person] = raddStep!!.heirParts[h.person] ?: 0L
-            }
+            // Radd Case
+            raddStep = handleRadd(livingHeirs, isMushtarakah)
+            masalahBase = raddStep.base
+            baseIndividualParts.putAll(raddStep.heirParts)
         } else {
-            // Normal or Residue
+            // Normal or Asabah Case
             masalahBase = originalAsl
-            val residue = originalAsl - totalFixedPartsOnOriginalAsl
-            if (residue > 0) {
-                val priorityHeirs = findPriorityAsabahHeirs(heirs)
-                if (priorityHeirs.isNotEmpty()) {
-                    val first = priorityHeirs.first()
-                    if (first.groupId != -1) {
-                        baseGroupParts[first.groupId] = residue
-                    } else {
-                        partsOnOriginalAsl[first.person] = (partsOnOriginalAsl[first.person] ?: 0L) + residue
+            baseIndividualParts.putAll(partsOnOriginalAsl)
+            
+            if (hasAsabah) {
+                val remainingParts = originalAsl - totalFixedPartsOnOriginalAsl
+                val asabahHeirs = findPriorityAsabahHeirs(livingHeirs)
+                if (asabahHeirs.isNotEmpty()) {
+                    val mid = asabahHeirs.size / 2
+                    asabahHeirs.forEachIndexed { idx, h ->
+                        baseIndividualParts[h.person] = if (idx == mid) remainingParts else 0L
                     }
                 }
             }
         }
 
-        // Finalize baseGroupParts and baseIndividualParts (Column 3)
-        val livingGroups = livingHeirs.groupBy { it.groupId }
-        val groupPartsBeforeRadd = mutableMapOf<Int, Long>()
-        livingGroups.forEach { (gid, group) ->
-            if (gid != -1) {
-                groupPartsBeforeRadd[gid] = group.sumOf { partsOnOriginalAslBeforeRadd[it.person] ?: 0L }
-            }
-        }
-
-        livingGroups.forEach { (gid, group) ->
-            if (gid == -1) {
-                group.forEach { h ->
-                    baseIndividualParts[h.person] = partsOnOriginalAsl[h.person] ?: 0L
-                }
-            } else {
-                val fixedGroupTotalPart = group.sumOf { partsOnOriginalAsl[it.person] ?: 0L }
-                val groupTotal = (baseGroupParts[gid] ?: 0L) + fixedGroupTotalPart
-                baseGroupParts[gid] = groupTotal
-                
-                // Assign to middle person for Column 3 UI display
-                val middleIndex = group.size / 2
-                group.forEachIndexed { index, heir ->
-                    baseIndividualParts[heir.person] = if (index == middleIndex) groupTotal else 0L
-                }
-            }
-        }
-
-        // 4. Tashih (Rectification)
-        var globalMultiplier = 1L
-        livingGroups.forEach { (gid, group) ->
-            if (gid != -1) {
-                val gPart = baseGroupParts[gid] ?: 0L
-                if (gPart > 0) {
-                    var heads = 0L
-                    val groupKey = getGroupKey(group.first(), isMushtarakah)
-                    val use2to1 = groupKey in listOf("descendants", "full_siblings", "cons_siblings") || groupKey.startsWith("son_descendants_")
-                    group.forEach { h -> heads += if (use2to1 && h.gender == "M") 2 else 1 }
-                    
-                    val common = Fraction.gcd(gPart, heads)
-                    val factor = heads / common
-                    globalMultiplier = Fraction.lcm(globalMultiplier, factor)
-                }
-            }
-        }
-
-        val finalBase = masalahBase * globalMultiplier
-        val individualFinalParts = mutableMapOf<Person, Long>()
-
-        livingHeirs.forEach { h ->
-            if (h.groupId == -1) {
-                individualFinalParts[h.person] = (partsOnOriginalAsl[h.person] ?: 0L) * globalMultiplier
-            } else {
-                val gPart = baseGroupParts[h.groupId] ?: 0L
-                val groupKey = getGroupKey(h, isMushtarakah)
-                val use2to1 = groupKey in listOf("descendants", "full_siblings", "cons_siblings") || groupKey.startsWith("son_descendants_")
-                
-                var totalHeads = 0L
-                livingGroups[h.groupId]?.forEach { totalHeads += if (use2to1 && it.gender == "M") 2 else 1 }
-                if (totalHeads == 0L) totalHeads = 1L
-                
-                val myHeads = if (use2to1 && h.gender == "M") 2 else 1
-                individualFinalParts[h.person] = (gPart * globalMultiplier * myHeads) / totalHeads
-            }
-        }
-
+        // 4. Tashih (Individual shares)
+        var finalBase = masalahBase
         val steps = mutableListOf<CalculationStep>()
-        steps.add(CalculationStep(StepType.ASL, masalahBase, baseIndividualParts, originalBase = if (masalahBase != originalAsl) originalAsl else 0L))
-        if (globalMultiplier > 1) {
-            steps.add(CalculationStep(StepType.TASHIH, finalBase, individualFinalParts, originalBase = masalahBase))
+        steps.add(CalculationStep(StepType.ASL, masalahBase, baseIndividualParts.toMap()).apply { originalBase = originalAsl })
+        raddStep?.let { steps.add(it) }
+
+        // Find multipliers for groups
+        livingHeirs.groupBy { getGroupKey(it, isMushtarakah) }.forEach { (_, group) ->
+            if (group.size > 1) {
+                val groupTotalPart = baseIndividualParts[group.find { baseIndividualParts[it.person]!! > 0 }?.person] ?: 0L
+                if (groupTotalPart > 0) {
+                    val g = Fraction.gcd(groupTotalPart, group.size.toLong())
+                    val multiplier = group.size.toLong() / g
+                    finalBase = Fraction.lcm(finalBase, finalBase * multiplier) // Simplified lcm for scaling
+                }
+            }
+        }
+        
+        // Apply finalBase scale
+        val finalIndividualParts = mutableMapOf<Person, Long>()
+        livingHeirs.forEach { h ->
+            val scale = finalBase / masalahBase
+            val group = livingHeirs.filter { getGroupKey(it, isMushtarakah) == getGroupKey(h, isMushtarakah) }
+            val groupTotalPart = (baseIndividualParts[group.find { baseIndividualParts[it.person]!! > 0 }?.person] ?: 0L) * scale
+            finalIndividualParts[h.person] = groupTotalPart / group.size
+        }
+        
+        if (finalBase > masalahBase) {
+            steps.add(CalculationStep(StepType.TASHIH, finalBase, finalIndividualParts))
         }
 
         val finalShares = heirs.map { h ->
-            val pInAsl = baseIndividualParts[h.person] ?: 0L
-            val pFinal = individualFinalParts[h.person] ?: 0L
-            
-            // Group share label for Column 2
-            val groupHeirs = if (h.groupId == -1) listOf(h) else heirs.filter { it.groupId == h.groupId && !it.isMahjub }
-            
-            val groupLabel = if (h.explanation == "excluded_by_adoption") "gharib"
-                             else if (h.isMahjub) "0"
-                             else if (h.explanation == "umariyyah_case") "1/3 residue"
-                             else if (h.explanation == "himariyya_case") "1/3 mushtarakah"
-                             else if (h.explanation == "ibn_mubarak") "ibn_mubarak"
-                             else if (h.explanation == "akh_mubarak") "akh_mubarak"
-                             else if (h.isAsabah) {
-                                 if (h.share.numerator > 0) {
-                                     "${h.share.simplify()} + residue"
-                                 }
-                                 else "reste"
-                             }
-                             else if (h.share.numerator == 0L) "0" 
-                             else {
-                                 h.share.simplify().toString()
-                             }
-
             val hs = HeirShare(
-                h.person, h.role, 
-                groupLabel,
-                pInAsl,
-                pFinal,
+                h.person, h.role, U.properName(h.person),
+                partsOnOriginalAsl[h.person] ?: 0L,
+                finalIndividualParts[h.person] ?: 0L,
                 finalBase,
                 h.groupId,
-                h.explanation
-            ).apply { 
-                isNonBlood = h.isNonBlood
+                h.explanation,
+                isNonBlood = h.isNonBlood,
                 nonBloodType = h.nonBloodType
-            }
-            
-            if (h.groupId == -1) {
-                hs.partInAslBeforeRadd = partsOnOriginalAslBeforeRadd[h.person] ?: -1L
-            } else {
-                val groupHeirs = livingGroups[h.groupId] ?: emptyList()
-                val middleIndex = groupHeirs.size / 2
-                val isMiddle = groupHeirs.indexOf(h) == middleIndex
-                hs.partInAslBeforeRadd = if (isMiddle) groupPartsBeforeRadd[h.groupId] ?: -1L else 0L
-            }
-
+            )
+            hs.partInAslBeforeRadd = partsOnOriginalAslBeforeRadd[h.person] ?: 0L
             raddStep?.let {
                 hs.partAzawjiyah = it.partsAzawjiyah[h.person] ?: -1L
                 hs.partArradiyah = it.partsArradiyah[h.person] ?: -1L
@@ -413,20 +314,16 @@ class InheritanceCalculator(val gedcom: Gedcom) {
         return result
     }
 
-
-    private fun divide(f: Fraction, count: Int): Fraction {
-        if (count <= 1) return f
-        return Fraction(f.numerator, f.denominator * count).simplify()
-    }
-
     private fun identifyAllHeirs(deceased: Person, processedLiberators: Set<String> = emptySet()): List<Heir> {
         val heirs = mutableListOf<Heir>()
         val livingHeirIds = mutableSetOf<String>()
         val traversed = mutableSetOf<String>()
         traversed.add(deceased.id)
 
+        val deathOfDeceased = getDeathDate(deceased)
+
         fun addHeir(p: Person, role: HeirRole, distance: Int, isFull: Boolean = true, isPaternal: Boolean = true, isNonBlood: Boolean = false, nonBloodType: String? = null, branchLevel: Int = 0, degree: Int = 1): Heir? {
-            if (p.id !in livingHeirIds && !U.isDead(p)) {
+            if (p.id !in livingHeirIds && wasAliveAt(p, deathOfDeceased)) {
                 val h = Heir(p, role, getPersonSex(p), distance, isFull = isFull, isPaternal = isPaternal, isNonBlood = isNonBlood, nonBloodType = nonBloodType, branchLevel = branchLevel, degree = degree)
                 heirs.add(h)
                 livingHeirIds.add(p.id)
@@ -437,9 +334,24 @@ class InheritanceCalculator(val gedcom: Gedcom) {
 
         // 1. Spouses
         getSpouseFamiliesRobust(deceased).forEach { fam ->
-            if (Status.getStatus(fam) == Status.MARRIED) {
+            val isMarried = Status.getStatus(fam) == Status.MARRIED
+            val marriageDate = getEventDate(fam, "MARR")
+            val divorceDate = getEventDate(fam, "DIV")
+            
+            // Check if marriage was active at death
+            val wasMarriedAtDeath = if (deathOfDeceased != null) {
+                (marriageDate == null || !marriageDate.isAfter(deathOfDeceased)) &&
+                (divorceDate == null || divorceDate.isAfter(deathOfDeceased))
+            } else true
+
+            if (isMarried && wasMarriedAtDeath) {
                 getFamilySpouses(fam).filter { it.id != deceased.id }.forEach {
                     addHeir(it, if (getPersonSex(it) == "F") HeirRole.WIFE else HeirRole.HUSBAND, 0, branchLevel = -2)
+                }
+            } else if (!isMarried || !wasMarriedAtDeath) {
+                // Potential ex-spouses or zina partners to show as excluded
+                getFamilySpouses(fam).filter { it.id != deceased.id }.forEach {
+                    addHeir(it, if (getPersonSex(it) == "F") HeirRole.WIFE else HeirRole.HUSBAND, 0, branchLevel = -2, isNonBlood = true, nonBloodType = "zina")
                 }
             }
         }
@@ -448,18 +360,20 @@ class InheritanceCalculator(val gedcom: Gedcom) {
         fun collectDescendants(parent: Person, distance: Int, isNonBloodPath: Boolean = false, nonBloodTypePath: String? = null) {
             val isParentMale = getPersonSex(parent) == "M"
             getSpouseFamiliesRobust(parent).forEach { fam ->
-                if (!isParentMale || U.areMarried(fam)) { // Children from zina only inherit from mother
-                    getFamilyChildren(fam).forEach { child ->
-                        if (child.id !in traversed) {
-                            traversed.add(child.id)
-                            val currentlyNonBlood = isNonBloodPath || isNonBlood(child, fam)
-                            val currentlyNonBloodType = nonBloodTypePath ?: getNonBloodType(child, fam)
-                            val isMale = getPersonSex(child) == "M"
-                            val role = if (distance == 1) (if (isMale) HeirRole.SON else HeirRole.DAUGHTER) else HeirRole.SON_DESCENDANT
-                            addHeir(child, role, distance, isNonBlood = currentlyNonBlood, nonBloodType = currentlyNonBloodType, branchLevel = 0, degree = distance)
-                            if (isMale && (U.isDead(child) || !isMuslim(child) || isSlave(child))) {
-                                collectDescendants(child, distance + 1, currentlyNonBlood, currentlyNonBloodType)
-                            }
+                getFamilyChildren(fam).forEach { child ->
+                    if (child.id !in traversed) {
+                        traversed.add(child.id)
+                        
+                        val zina = isParentMale && isZina(child, fam)
+                        val currentlyNonBlood = isNonBloodPath || isNonBlood(child, fam) || zina
+                        val currentlyNonBloodType = if (zina) "zina" else (nonBloodTypePath ?: getNonBloodType(child, fam))
+                        
+                        val isMale = getPersonSex(child) == "M"
+                        val role = if (distance == 1) (if (isMale) HeirRole.SON else HeirRole.DAUGHTER) else HeirRole.SON_DESCENDANT
+                        addHeir(child, role, distance, isNonBlood = currentlyNonBlood, nonBloodType = currentlyNonBloodType, branchLevel = 0, degree = distance)
+                        
+                        if (isMale && (!wasAliveAt(child, deathOfDeceased) || !isMuslim(child) || isSlave(child))) {
+                            collectDescendants(child, distance + 1, currentlyNonBlood, currentlyNonBloodType)
                         }
                     }
                 }
@@ -474,10 +388,11 @@ class InheritanceCalculator(val gedcom: Gedcom) {
         val fathers = mutableListOf<Triple<Person, Boolean, String?>>()
         val mothers = mutableListOf<Triple<Person, Boolean, String?>>()
         parentFamilies.forEach { fam ->
-            val nonBlood = isNonBlood(deceased, fam)
-            val nonBloodType = getNonBloodType(deceased, fam)
+            val zina = isZina(deceased, fam)
+            val nonBlood = isNonBlood(deceased, fam) || zina
+            val nonBloodType = if (zina) "zina" else getNonBloodType(deceased, fam)
             getFamilyHusbands(fam).forEach { fathers.add(Triple(it, nonBlood, nonBloodType)) }
-            getFamilyWives(fam).forEach { mothers.add(Triple(it, nonBlood, nonBloodType)) }
+            getFamilyWives(fam).forEach { mothers.add(Triple(it, isNonBlood(deceased, fam), getNonBloodType(deceased, fam))) }
         }
 
         fathers.distinctBy { it.first.id }.forEach { (f, nonBlood, nonBloodType) -> addHeir(f, HeirRole.FATHER, 1, isNonBlood = nonBlood, nonBloodType = nonBloodType, branchLevel = -1, degree = 1) }
@@ -557,7 +472,7 @@ class InheritanceCalculator(val gedcom: Gedcom) {
             }
         }
 
-        siblings.filter { !U.isDead(it.first) }.forEach { (s, nonBloodF, nonBloodTypeM) ->
+        siblings.filter { wasAliveAt(it.first, deathOfDeceased) }.forEach { (s, nonBloodF, nonBloodTypeM) ->
             val sParentFams = getParentFamiliesRobust(s)
             val sFathers = sParentFams.filter { U.areMarried(it) }.flatMap { getFamilyHusbands(it) }
             val sMothers = sParentFams.flatMap { getFamilyWives(it) }
@@ -574,27 +489,27 @@ class InheritanceCalculator(val gedcom: Gedcom) {
                     val fNonBlood = f?.second == true
                     val mNonBlood = m?.second == true
                     val sNonBlood = sParentFams.any { fam -> 
-                        (getFamilyHusbands(fam).any { it.id == f?.first?.id } || getFamilyWives(fam).any { it.id == m?.first?.id }) && isNonBlood(s, fam)
+                        (getFamilyHusbands(fam).any { it.id == f?.first?.id } || getFamilyWives(fam).any { it.id == m?.first?.id }) && (isNonBlood(s, fam) || isZina(s, fam))
                     }
                     if (fNonBlood) nonBloodType = f?.third
                     else if (mNonBlood) nonBloodType = m?.third
-                    else if (sNonBlood) nonBloodType = getNonBloodType(s, sParentFams.first { isNonBlood(s, it) })
+                    else if (sNonBlood) nonBloodType = if (sParentFams.any { isZina(s, it) }) "zina" else getNonBloodType(s, sParentFams.first { isNonBlood(s, it) })
                     fNonBlood || mNonBlood || sNonBlood
                 }
                 isConsSib -> {
                     val f = fathers.find { it.first in sFathers }
                     val fNonBlood = f?.second == true
-                    val sNonBlood = sParentFams.any { fam -> getFamilyHusbands(fam).any { it.id == f?.first?.id } && isNonBlood(s, fam) }
+                    val sNonBlood = sParentFams.any { fam -> getFamilyHusbands(fam).any { it.id == f?.first?.id } && (isNonBlood(s, fam) || isZina(s, fam)) }
                     if (fNonBlood) nonBloodType = f?.third
-                    else if (sNonBlood) nonBloodType = getNonBloodType(s, sParentFams.first { isNonBlood(s, it) })
+                    else if (sNonBlood) nonBloodType = if (sParentFams.any { isZina(s, it) }) "zina" else getNonBloodType(s, sParentFams.first { isNonBlood(s, it) })
                     fNonBlood || sNonBlood
                 }
                 isUterineSib -> {
                     val m = mothers.find { it.first in sMothers }
                     val mNonBlood = m?.second == true
-                    val sNonBlood = sParentFams.any { fam -> getFamilyWives(fam).any { it.id == m?.first?.id } && isNonBlood(s, fam) }
+                    val sNonBlood = sParentFams.any { fam -> getFamilyWives(fam).any { it.id == m?.first?.id } && (isNonBlood(s, fam) || isZina(s, fam)) }
                     if (mNonBlood) nonBloodType = m?.third
-                    else if (sNonBlood) nonBloodType = getNonBloodType(s, sParentFams.first { isNonBlood(s, it) })
+                    else if (sNonBlood) nonBloodType = if (sParentFams.any { isZina(s, it) }) "zina" else getNonBloodType(s, sParentFams.first { isNonBlood(s, it) })
                     mNonBlood || sNonBlood
                 }
                 else -> false
@@ -634,11 +549,12 @@ class InheritanceCalculator(val gedcom: Gedcom) {
                                 getFamilyChildren(fam).forEach { child ->
                                     if (child.id !in traversed) {
                                         traversed.add(child.id)
-                                        val currentlyNonBlood = isNonBloodPath || isNonBlood(child, fam)
-                                        val currentlyNonBloodType = nonBloodTypePath ?: getNonBloodType(child, fam)
+                                        val zina = getPersonSex(parent) == "M" && isZina(child, fam)
+                                        val currentlyNonBlood = isNonBloodPath || isNonBlood(child, fam) || zina
+                                        val currentlyNonBloodType = if (zina) "zina" else (nonBloodTypePath ?: getNonBloodType(child, fam))
                                         if (getPersonSex(child) == "M") {
                                             addHeir(child, HeirRole.BROTHER_DESCENDANT, dist, isFull = isFull, isNonBlood = currentlyNonBlood, nonBloodType = currentlyNonBloodType, branchLevel = 1, degree = dist)
-                                            if (U.isDead(child) || !isMuslim(child) || isSlave(child)) collectBroDesc(child, dist + 1, currentlyNonBlood, currentlyNonBloodType)
+                                            if (!wasAliveAt(child, deathOfDeceased) || !isMuslim(child) || isSlave(child)) collectBroDesc(child, dist + 1, currentlyNonBlood, currentlyNonBloodType)
                                         }
                                     }
                                 }
@@ -659,8 +575,9 @@ class InheritanceCalculator(val gedcom: Gedcom) {
             val afs = mutableListOf<Triple<Person, Boolean, String?>>()
             val ams = mutableListOf<Triple<Person, Boolean, String?>>()
             parentFams.forEach { fam ->
-                val nonBlood = isNonBloodPath || isNonBlood(ancestor, fam)
-                val nonBloodType = nonBloodTypePath ?: getNonBloodType(ancestor, fam)
+                val zina = isZina(ancestor, fam)
+                val nonBlood = isNonBloodPath || isNonBlood(ancestor, fam) || zina
+                val nonBloodType = if (zina) "zina" else (nonBloodTypePath ?: getNonBloodType(ancestor, fam))
                 getFamilyHusbands(fam).filter { U.areMarried(fam) }.forEach { afs.add(Triple(it, nonBlood, nonBloodType)) }
                 getFamilyWives(fam).forEach { ams.add(Triple(it, nonBlood, nonBloodType)) }
             }
@@ -681,10 +598,11 @@ class InheritanceCalculator(val gedcom: Gedcom) {
                                     val isFull = afs.any { it.first in uFathers } && ams.any { it.first in uMothers }
                                     val isPaternal = afs.any { it.first in uFathers }
                                     if (isPaternal) {
-                                        val uNonBlood = pNonBlood || isNonBlood(u, fam)
-                                        val uNonBloodType = pNonBloodType ?: getNonBloodType(u, fam)
+                                        val uZina = isZina(u, fam)
+                                        val uNonBlood = pNonBlood || isNonBlood(u, fam) || uZina
+                                        val uNonBloodType = if (uZina) "zina" else (pNonBloodType ?: getNonBloodType(u, fam))
                                         addHeir(u, HeirRole.PATERNAL_UNCLE, branchLevel, isFull = isFull, isNonBlood = uNonBlood, nonBloodType = uNonBloodType, branchLevel = branchLevel, degree = 1)
-                                        if (U.isDead(u) || !isMuslim(u) || isSlave(u)) {
+                                        if (!wasAliveAt(u, deathOfDeceased) || !isMuslim(u) || isSlave(u)) {
                                             fun collectUncleDesc(par: Person, d: Int, isAdPath: Boolean, adType: String?) {
                                                 val isPmale = getPersonSex(par) == "M"
                                                 getSpouseFamiliesRobust(par).forEach { f2 ->
@@ -692,11 +610,12 @@ class InheritanceCalculator(val gedcom: Gedcom) {
                                                         getFamilyChildren(f2).forEach { child ->
                                                             if (child.id !in traversed) {
                                                                 traversed.add(child.id)
-                                                                val curNonBlood = isAdPath || isNonBlood(child, f2)
-                                                                val curNonBloodType = adType ?: getNonBloodType(child, f2)
+                                                                val childZina = isPmale && isZina(child, f2)
+                                                                val curNonBlood = isAdPath || isNonBlood(child, f2) || childZina
+                                                                val curNonBloodType = if (childZina) "zina" else (adType ?: getNonBloodType(child, f2))
                                                                 if (getPersonSex(child) == "M") {
                                                                     addHeir(child, HeirRole.PATERNAL_UNCLE_DESCENDANT, d, isFull = isFull, isNonBlood = curNonBlood, nonBloodType = curNonBloodType, branchLevel = branchLevel, degree = d)
-                                                                    if (U.isDead(child) || !isMuslim(child) || isSlave(child)) collectUncleDesc(child, d + 1, curNonBlood, curNonBloodType)
+                                                                    if (!wasAliveAt(child, deathOfDeceased) || !isMuslim(child) || isSlave(child)) collectUncleDesc(child, d + 1, curNonBlood, curNonBloodType)
                                                                 }
                                                             }
                                                         }
@@ -847,7 +766,7 @@ class InheritanceCalculator(val gedcom: Gedcom) {
                     }
                 }
                 HeirRole.BROTHER_DESCENDANT -> {
-                    if (hasMaleDescendant || father != null || heirs.any { it.role == HeirRole.PATERNAL_GRANDFATHER && !it.isMahjub } || fb != null || heirs.any { it.role == HeirRole.CONSANGUINE_BROTHER && !it.isMahjub }) {
+                    if (hasMaleDescendant || father != null || heirs.any { it.role == HeirRole.PATERNAL_GRANDFATHER && !it.isMahjub } || fb != null || heirs.any { it.role == HeirRole.CONSANGUINE_BROTHER && !it.isMahjub } || heirs.any { it.role == HeirRole.BROTHER_DESCENDANT && !it.isMahjub }) {
                         h.isMahjub = true; h.explanation = "mahjub_by_stronger_heir"
                     } else {
                         val closer = heirs.filter { it.role == HeirRole.BROTHER_DESCENDANT && !it.isMahjub }
@@ -1225,5 +1144,43 @@ class InheritanceCalculator(val gedcom: Gedcom) {
                 || freedom.equals("amat", ignoreCase = true)
                 || freedom.equals("oum al-walad", ignoreCase = true)
                 || freedom.equals("oum_al_walad", ignoreCase = true))
+    }
+
+    private fun getEventDate(p: Person, tag: String): LocalDate? {
+        val event = p.eventsFacts.find { it.tag == tag } ?: return null
+        val dateStr = event.date ?: return null
+        return DateConverter(dateStr).firstDate.date
+    }
+
+    private fun getEventDate(f: Family, tag: String): LocalDate? {
+        val event = f.eventsFacts.find { it.tag == tag } ?: return null
+        val dateStr = event.date ?: return null
+        return DateConverter(dateStr).firstDate.date
+    }
+
+    private fun getDeathDate(p: Person): LocalDate? = getEventDate(p, "DEAT") ?: getEventDate(p, "BURI")
+    private fun getBirthDate(p: Person): LocalDate? = getEventDate(p, "BIRT") ?: getEventDate(p, "CHR")
+
+    private fun wasAliveAt(p: Person, referenceDate: LocalDate?): Boolean {
+        if (referenceDate == null) return !U.isDead(p)
+        val birth = getBirthDate(p)
+        if (birth != null && birth.isAfter(referenceDate)) return false
+        val death = getDeathDate(p)
+        if (death != null && death.isBefore(referenceDate)) return false
+        return true
+    }
+
+    private fun isZina(child: Person, family: Family): Boolean {
+        if (!U.areMarried(family)) return true
+        
+        val birth = getBirthDate(child) ?: return false
+        
+        val marriage = getEventDate(family, "MARR")
+        if (marriage != null && birth.isBefore(marriage)) return true
+        
+        val divorce = getEventDate(family, "DIV")
+        if (divorce != null && birth.isAfter(divorce.plusMonths(9))) return true // 9 months buffer for Iddah
+        
+        return false
     }
 }
