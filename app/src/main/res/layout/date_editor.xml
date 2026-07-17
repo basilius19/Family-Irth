@@ -34,6 +34,18 @@
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:text="@string/double_date" />
+
+        <TextView
+            android:id="@+id/dateEditor_firstCalendar"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="8dp"
+            android:background="?attr/selectableItemBackground"
+            android:clickable="true"
+            android:focusable="true"
+            android:padding="8dp"
+            android:text="@string/gregorian"
+            android:textColor="?attr/colorAccent" />
     </LinearLayout>
 
     <LinearLayout
@@ -91,6 +103,18 @@
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:text="@string/double_date" />
+
+        <TextView
+            android:id="@+id/dateEditor_secondCalendar"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="8dp"
+            android:background="?attr/selectableItemBackground"
+            android:clickable="true"
+            android:focusable="true"
+            android:padding="8dp"
+            android:text="@string/gregorian"
+            android:textColor="?attr/colorAccent" />
     </LinearLayout>
 
     <LinearLayout

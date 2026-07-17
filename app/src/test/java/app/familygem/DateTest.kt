@@ -15,6 +15,7 @@ class DateTest {
         val firstFormat: Format, val secondFormat: Format,
         val firstDual: Boolean, val secondDual: Boolean,
         val firstNegative: Boolean, val secondNegative: Boolean,
+        val firstHijri: Boolean = false, val secondHijri: Boolean = false,
         val valid: Boolean
     )
 
@@ -26,9 +27,10 @@ class DateTest {
             firstFormat: Format = Format.OTHER, secondFormat: Format = Format.OTHER,
             firstDual: Boolean = false, secondDual: Boolean = false,
             firstNegative: Boolean = false, secondNegative: Boolean = false,
+            firstHijri: Boolean = false, secondHijri: Boolean = false,
             valid: Boolean = false
         ) {
-            dateList.add(DateWrapper(date, kind, firstFormat, secondFormat, firstDual, secondDual, firstNegative, secondNegative, valid))
+            dateList.add(DateWrapper(date, kind, firstFormat, secondFormat, firstDual, secondDual, firstNegative, secondNegative, firstHijri, secondHijri, valid))
         }
 
         add("", Kind.EXACT, valid = true)
@@ -98,6 +100,11 @@ class DateTest {
         add("BET 50/49 BC AND 5 BC", Kind.BETWEEN_AND, Format.Y, Format.D, firstDual = true, firstNegative = true, secondNegative = true)
         add("FROM 1000 B.C. TO AUG 200", Kind.FROM_TO, Format.Y, Format.M_Y, firstNegative = true, valid = true)
 
+        add("22 RAM 1420 @#ISLAMIC@", Kind.EXACT, Format.D_M_Y, firstHijri = true, valid = true)
+        add("1 SHW 1420 @#ISLAMIC@", Kind.EXACT, Format.D_M_Y, firstHijri = true, valid = true)
+        add("ABT 1445 @#ISLAMIC@", Kind.APPROXIMATE, Format.Y, firstHijri = true, valid = true)
+        add("BET 1 RAM 1445 @#ISLAMIC@ AND 30 RAM 1445 @#ISLAMIC@", Kind.BETWEEN_AND, Format.D_M_Y, Format.D_M_Y, firstHijri = true, secondHijri = true, valid = true)
+
         arrayOf( // Other possible GEDCOM dates
             "bet 800 and 15 may 805", "BET jun 2000 and 19.1999", "BET 7 AUG 1974 AND 31 DEC 1974", "BET 11 12 1975 and 25 12 1975",
             "Bet 1550 bc and 1510 B.C.", "bet 2000 bc and 2000", "BET 500 and 5010",
@@ -111,23 +118,20 @@ class DateTest {
 
         Locale.setDefault(Locale.ITALIAN)
         for (date in dateList) {
-            print("'" + date.gedcomDate + "'")
             val converter = DateConverter(date.gedcomDate)
             val valid = converter.isValid(date.gedcomDate)
-            println(if (valid) "" else " ⚠")
-            println("\t" + converter.firstDate + " - " + converter.secondDate + " - " + converter.kind)
-            if (converter.phrase != null) println("\t(" + converter.phrase + ")")
-            else println("\t'" + converter.writeDate(false) + "' '" + converter.writeDate(true) + "'")
-            println("\t" + converter.getDateNumber() + " " + converter.getYear())
+            
             assertNotNull(converter)
-            assertEquals(converter.kind, date.kind)
-            assertTrue(converter.firstDate.format == date.firstFormat)
-            assertTrue(converter.secondDate!!.format == date.secondFormat)
-            assertEquals(converter.firstDate.dual, date.firstDual)
-            assertEquals(converter.secondDate!!.dual, date.secondDual)
-            assertEquals(converter.firstDate.negative, date.firstNegative)
-            assertEquals(converter.secondDate!!.negative, date.secondNegative)
-            assertEquals(valid, date.valid)
+            assertEquals("Kind mismatch for '${date.gedcomDate}'", date.kind, converter.kind)
+            assertTrue("Format mismatch for '${date.gedcomDate}': expected ${date.firstFormat} but was ${converter.firstDate.format}", date.firstFormat == converter.firstDate.format)
+            assertTrue("Second format mismatch for '${date.gedcomDate}'", date.secondFormat == converter.secondDate!!.format)
+            assertEquals("Dual mismatch for '${date.gedcomDate}'", date.firstDual, converter.firstDate.dual)
+            assertEquals("Second dual mismatch for '${date.gedcomDate}'", date.secondDual, converter.secondDate!!.dual)
+            assertEquals("Negative mismatch for '${date.gedcomDate}'", date.firstNegative, converter.firstDate.negative)
+            assertEquals("Second negative mismatch for '${date.gedcomDate}'", date.secondNegative, converter.secondDate!!.negative)
+            assertEquals("Hijri mismatch for '${date.gedcomDate}'", date.firstHijri, converter.firstDate.isHijri)
+            assertEquals("Second Hijri mismatch for '${date.gedcomDate}'", date.secondHijri, converter.secondDate!!.isHijri)
+            assertEquals("Validation mismatch for '${date.gedcomDate}'", date.valid, valid)
         }
     }
 }

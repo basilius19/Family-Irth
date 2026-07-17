@@ -609,7 +609,7 @@ public class U {
 
     // Compone il testo coi dettagli di un individuo e lo mette nella vista testo
     // inoltre restituisce lo stesso testo per Confrontatore
-    public static String details(Person person, TextView detailsView) {
+    public static String details(final Person person, TextView detailsView) {
         String dates = twoDates(person, false);
         String places = twoPlaces(person);
         if (dates.isEmpty() && places == null && detailsView != null) {
@@ -622,9 +622,47 @@ public class U {
             if (detailsView != null) {
                 detailsView.setText(dates.trim());
                 detailsView.setVisibility(View.VISIBLE);
+                applyDateConversionListener(detailsView, person);
             }
         }
         return dates.trim();
+    }
+
+    public static void applyDateConversionListener(View view, final Person person) {
+        if (person == null) return;
+        view.setOnLongClickListener(v -> {
+            StringBuilder conversion = new StringBuilder();
+            for (EventFact fact : person.getEventsFacts()) {
+                if (fact.getDate() != null) {
+                    DateConverter dc = new DateConverter(fact.getDate());
+                    if (dc.getFirstDate().getDate() != null) {
+                        if (conversion.length() > 0) conversion.append("\n");
+                        String tag = fact.getTag();
+                        String label = tag;
+                        if ("BIRT".equals(tag)) label = "★";
+                        else if ("DEAT".equals(tag)) label = "✛";
+                        else if ("CHR".equals(tag) || "BAPM".equals(tag)) label = "≈";
+                        else if ("BURI".equals(tag)) label = "墓";
+                        conversion.append(label).append(" ").append(dc.writeConvertedDate());
+                    }
+                }
+            }
+            if (conversion.length() > 0) {
+                toast(conversion.toString());
+                return true;
+            }
+            return false;
+        });
+        view.setOnClickListener(v -> {
+            android.view.ViewParent parent = v.getParent();
+            while (parent instanceof View) {
+                if (((View) parent).hasOnClickListeners()) {
+                    ((View) parent).performClick();
+                    return;
+                }
+                parent = parent.getParent();
+            }
+        });
     }
 
     /**

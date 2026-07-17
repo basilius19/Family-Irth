@@ -14,6 +14,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AlertDialog
 import androidx.core.content.ContextCompat
 import androidx.core.view.isVisible
+import app.familygem.DateConverter
 import app.familygem.constant.Choice
 import app.familygem.Global
 import app.familygem.main.MainActivity
@@ -118,7 +119,19 @@ class FactsFragment : BaseFragment() {
         val iconView = eventView.findViewById<ImageView>(R.id.profileFact_icon)
 
         if (text.isEmpty()) textView.visibility = View.GONE
-        else textView.text = text
+        else {
+            textView.text = text
+            if (obj is EventFact && obj.date != null) {
+                textView.setOnLongClickListener {
+                    val dc = DateConverter(obj.date)
+                    if (dc.firstDate.date != null) {
+                        U.toast(dc.writeConvertedDate())
+                        true
+                    } else false
+                }
+                textView.setOnClickListener { (it.parent as? View)?.performClick() }
+            }
+        }
 
         if (obj is EventFact) {
             when (obj.tag) {

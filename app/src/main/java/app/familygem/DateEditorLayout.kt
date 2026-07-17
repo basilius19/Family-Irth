@@ -21,6 +21,7 @@ import androidx.appcompat.widget.PopupMenu
 import app.familygem.constant.Format
 import app.familygem.constant.Kind
 import org.joda.time.LocalDate
+import org.joda.time.chrono.IslamicChronology
 import java.util.Locale
 import kotlin.math.abs
 
@@ -38,6 +39,11 @@ class DateEditorLayout(context: Context, set: AttributeSet?) : LinearLayout(cont
     private val months = arrayOf(
         "-", s(R.string.january), s(R.string.february), s(R.string.march), s(R.string.april), s(R.string.may), s(R.string.june),
         s(R.string.july), s(R.string.august), s(R.string.september), s(R.string.october), s(R.string.november), s(R.string.december)
+    )
+    private val hijriMonths = arrayOf(
+        "-", s(R.string.muharram), s(R.string.safar), s(R.string.rabi_al_awwal), s(R.string.rabi_al_thani),
+        s(R.string.jumada_al_awwal), s(R.string.jumada_al_thani), s(R.string.rajab), s(R.string.shaban),
+        s(R.string.ramadan), s(R.string.shawwal), s(R.string.dhu_al_qidah), s(R.string.dhu_al_hijjah)
     )
     private val years = arrayOfNulls<String>(101)
     private val dateKinds = intArrayOf(
@@ -66,6 +72,13 @@ class DateEditorLayout(context: Context, set: AttributeSet?) : LinearLayout(cont
         this.alertView = alertView
         alertView.setOnClickListener { _ ->
             Toast.makeText(context, R.string.invalid_date, Toast.LENGTH_LONG).show()
+        }
+        editText.setOnLongClickListener {
+            val dc = DateConverter(editText.text.toString())
+            if (dc.firstDate.date != null) {
+                Toast.makeText(context, dc.writeConvertedDate(), Toast.LENGTH_LONG).show()
+                true
+            } else false
         }
         checkValidDate()
 
@@ -110,6 +123,20 @@ class DateEditorLayout(context: Context, set: AttributeSet?) : LinearLayout(cont
             findViewById<CheckBox>(R.id.dateEditor_secondDual).setOnClickListener { view: View ->
                 secondDate?.dual = (view as CheckBox).isChecked
                 generateDate()
+            }
+            findViewById<TextView>(R.id.dateEditor_firstCalendar).setOnClickListener { view: View ->
+                firstDate.isHijri = !firstDate.isHijri
+                (view as TextView).setText(if (firstDate.isHijri) R.string.hijri else R.string.gregorian)
+                updateMonthPicker(firstDate, findViewById(R.id.dateEditor_firstMonth))
+                generateDate()
+            }
+            findViewById<TextView>(R.id.dateEditor_secondCalendar).setOnClickListener { view: View ->
+                secondDate?.let {
+                    it.isHijri = !it.isHijri
+                    (view as TextView).setText(if (it.isHijri) R.string.hijri else R.string.gregorian)
+                    updateMonthPicker(it, findViewById(R.id.dateEditor_secondMonth))
+                    generateDate()
+                }
             }
             findViewById<View>(R.id.dateEditor_approximate).visibility = GONE
         } else {
@@ -217,6 +244,10 @@ class DateEditorLayout(context: Context, set: AttributeSet?) : LinearLayout(cont
         picker.isSaveFromParentEnabled = false
     }
 
+    private fun updateMonthPicker(date: DateConverter.SingleDate, monthPicker: NumberPicker) {
+        monthPicker.displayedValues = if (date.isHijri) hijriMonths else months
+    }
+
     /** Takes the date string, updates the Dates and modifies the entire date editor.
      * Called when I click on the editable field, and after any text editing. */
     private fun setupDateEditor() {
@@ -229,6 +260,10 @@ class DateEditorLayout(context: Context, set: AttributeSet?) : LinearLayout(cont
             findViewById(R.id.dateEditor_firstCentury), findViewById(R.id.dateEditor_firstYear)
         )
         if (Global.settings.expert) setupCheckboxes(firstDate)
+        updateMonthPicker(firstDate, findViewById(R.id.dateEditor_firstMonth))
+        findViewById<TextView>(R.id.dateEditor_firstCalendar).setText(if (firstDate.isHijri) R.string.hijri else R.string.gregorian)
+        findViewById<View>(R.id.dateEditor_firstCalendar).visibility = if (Global.settings.expert) VISIBLE else GONE
+
         // Second train
         if (dateConverter.kind == Kind.BETWEEN_AND || dateConverter.kind == Kind.FROM_TO) {
             setupTrain(
@@ -239,6 +274,9 @@ class DateEditorLayout(context: Context, set: AttributeSet?) : LinearLayout(cont
                 findViewById<View>(R.id.dateEditor_secondExpert).visibility = VISIBLE
                 setupCheckboxes(secondDate!!)
             }
+            updateMonthPicker(secondDate!!, findViewById(R.id.dateEditor_secondMonth))
+            findViewById<TextView>(R.id.dateEditor_secondCalendar).setText(if (secondDate!!.isHijri) R.string.hijri else R.string.gregorian)
+            findViewById<View>(R.id.dateEditor_secondCalendar).visibility = if (Global.settings.expert) VISIBLE else GONE
             findViewById<View>(R.id.dateEditor_second).visibility = VISIBLE
         } else {
             findViewById<View>(R.id.dateEditor_secondExpert).visibility = GONE
@@ -251,14 +289,18 @@ class DateEditorLayout(context: Context, set: AttributeSet?) : LinearLayout(cont
     private fun setupTrain(
         date: DateConverter.SingleDate, dayPicker: NumberPicker, monthPicker: NumberPicker, centuryPicker: NumberPicker, yearPicker: NumberPicker
     ) {
-        if (date.date != null) dayPicker.maxValue = date.date!!.dayOfMonth().maximumValue
-        dayPicker.value = if (date.date != null && (date.format == Format.D || date.format == Format.D_M || date.format == Format.D_M_Y))
-            date.date!!.dayOfMonth else 0
+        var d = date.date
+        if (date.isHijri && d != null) {
+            d = d.toDateTimeAtStartOfDay().toDateTime(IslamicChronology.getInstance()).toLocalDate()
+        }
+        if (d != null) dayPicker.maxValue = d.dayOfMonth().maximumValue
+        dayPicker.value = if (d != null && (date.format == Format.D || date.format == Format.D_M || date.format == Format.D_M_Y))
+            d.dayOfMonth else 0
         monthPicker.value =
-            if (date.date != null && (date.format == Format.M || date.format == Format.D_M || date.format == Format.M_Y || date.format == Format.D_M_Y))
-                date.date!!.monthOfYear else 0
-        if (date.date != null && (date.format == Format.Y || date.format == Format.M_Y || date.format == Format.D_M_Y)) {
-            val year = abs(date.date!!.year)
+            if (d != null && (date.format == Format.M || date.format == Format.D_M || date.format == Format.M_Y || date.format == Format.D_M_Y))
+                d.monthOfYear else 0
+        if (d != null && (date.format == Format.Y || date.format == Format.M_Y || date.format == Format.D_M_Y)) {
+            val year = abs(d.year)
             centuryPicker.value = if (year < 2100) year / 100 else 20 // 20 is the maximum century
             yearPicker.value = if (year < 2100) year % 100 else 99 // 99 is the maximum year
         } else {
@@ -295,10 +337,15 @@ class DateEditorLayout(context: Context, set: AttributeSet?) : LinearLayout(cont
         val century = centuryPicker.value
         val year = yearPicker.value
         val month = monthPicker.value
-        val singleDate = LocalDate(century * 100 + year, if (month == 0) 1 else month, 1)
+        val chronology = if (date.isHijri) IslamicChronology.getInstance() else null
+        val singleDate = LocalDate(century * 100 + year, if (month == 0) 1 else month, 1, chronology)
         dayPicker.maxValue = singleDate.dayOfMonth().maximumValue // Sets the days of the month in dayPicker
         val day = dayPicker.value
-        date.date = singleDate.withDayOfMonth(if (day == 0) 1 else day).withEra(if (date.negative) 0 else 1)
+        var d = singleDate.withDayOfMonth(if (day == 0) 1 else day).withEra(if (date.negative) 0 else 1)
+        if (date.isHijri) {
+            d = d.toDateTimeAtStartOfDay().withChronology(org.joda.time.chrono.ISOChronology.getInstance()).toLocalDate()
+        }
+        date.date = d
         // Updates the date format
         if (day != 0 && month != 0 && year != 100) date.format = Format.D_M_Y
         else if (day != 0 && month != 0) date.format = Format.D_M
@@ -333,12 +380,17 @@ class DateEditorLayout(context: Context, set: AttributeSet?) : LinearLayout(cont
     private fun writeDate(singleDate: DateConverter.SingleDate): String {
         var text = ""
         if (singleDate.date != null && singleDate.format != Format.OTHER) {
-            text = singleDate.date!!.toString(singleDate.format!!.pattern, Locale.US)
+            var date = singleDate.date!!
+            if (singleDate.isHijri) {
+                date = date.toDateTimeAtStartOfDay().toDateTime(IslamicChronology.getInstance()).toLocalDate()
+            }
+            text = date.toString(singleDate.format!!.pattern, Locale.US)
             if (singleDate.dual && singleDate.hasYear) {
-                text += "/" + singleDate.date!!.plusYears(1).toString("yy")
+                text += "/" + date.plusYears(1).toString("yy")
             }
         }
         if (singleDate.negative) text += " B.C."
+        if (singleDate.isHijri && text.isNotEmpty()) text += " @#ISLAMIC@"
         return text.replace("-", "").uppercase()
     }
 

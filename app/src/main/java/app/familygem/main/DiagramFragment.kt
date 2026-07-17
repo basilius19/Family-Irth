@@ -506,7 +506,10 @@ class DiagramFragment : BaseFragment(R.layout.diagram_fragment) {
             if (title.isEmpty()) titleView.visibility = GONE else titleView.text = title
             val dataView = findViewById<TextView>(R.id.card_data)
             val data = U.twoDates(person, true)
-            if (data.isEmpty()) dataView.visibility = GONE else dataView.text = data
+            if (data.isEmpty()) dataView.visibility = GONE else {
+                dataView.text = data
+                U.applyDateConversionListener(dataView, person)
+            }
             if (!U.isDead(person)) findViewById<View>(R.id.card_mourn).visibility = GONE
 
             inheritanceResult?.let { updateInheritance() }
@@ -733,6 +736,14 @@ class DiagramFragment : BaseFragment(R.layout.diagram_fragment) {
                 year.gravity = Gravity.CENTER
                 year.text = DateConverter(bond.marriageDate).writeDate(true)
                 year.textSize = 13f
+                year.setOnLongClickListener {
+                    val dc = DateConverter(bond.marriageDate)
+                    if (dc.firstDate.date != null) {
+                        Toast.makeText(context, dc.writeConvertedDate(), Toast.LENGTH_LONG).show()
+                        true
+                    } else false
+                }
+                year.setOnClickListener { this@GraphicBond.performClick() }
                 val yearParams = LayoutParams(LayoutParams.MATCH_PARENT, toPx(Util.MARRIAGE_HEIGHT.toFloat()))
                 yearParams.topMargin = toPx(bond.centerRelY() - Util.MARRIAGE_HEIGHT / 2)
                 bondLayout.addView(year, yearParams)
