@@ -298,7 +298,7 @@ class InheritanceCalculator(val gedcom: Gedcom) {
             var label = when {
                 h.isNonBlood -> {
                     extraExplanations.add("gharib")
-                    "0"
+                    "gharib"
                 }
                 h.isMahjub -> "0"
                 h.isAsabah -> {

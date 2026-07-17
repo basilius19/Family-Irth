@@ -249,6 +249,7 @@ class InheritanceFragment : BaseFragment() {
                 // Share label - Merged
                 val label = when (heirShare.label) {
                     "0" -> getString(R.string.mahjub)
+                    "gharib" -> getString(R.string.gharib)
                     "reste" -> getString(R.string.asabah)
                     "1/3 residue" -> if (Locale.getDefault().language == "fr") "1/3 du reste" else "1/3 " + getString(R.string.residue).lowercase()
                     "ibn_mubarak" -> getString(R.string.ibn_mubarak)

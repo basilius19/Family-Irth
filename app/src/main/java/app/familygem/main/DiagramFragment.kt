@@ -688,6 +688,7 @@ class DiagramFragment : BaseFragment(R.layout.diagram_fragment) {
                 
                 var label = when (heirShare.label) {
                     "0" -> getString(R.string.mahjub)
+                    "gharib" -> getString(R.string.gharib)
                     "reste" -> getString(R.string.asabah)
                     "1/3 residue" -> if (Locale.getDefault().language == "fr") "1/3 du reste" else "1/3 " + getString(R.string.residue).lowercase()
                     "1/3 mushtarakah" -> "1/3 " + getString(R.string.mushtarakah).lowercase()
@@ -806,6 +807,7 @@ class DiagramFragment : BaseFragment(R.layout.diagram_fragment) {
 
                 var label = when (heirShare.label) {
                     "0" -> getString(R.string.mahjub)
+                    "gharib" -> getString(R.string.gharib)
                     "reste" -> getString(R.string.asabah)
                     "1/3 residue" -> if (Locale.getDefault().language == "fr") "1/3 du reste" else "1/3 " + getString(R.string.residue).lowercase()
                     "1/3 mushtarakah" -> "1/3 " + getString(R.string.mushtarakah).lowercase()
