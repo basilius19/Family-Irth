@@ -296,6 +296,8 @@ class InheritanceCalculator(val gedcom: Gedcom) {
         val finalShares = heirs.map { h ->
             val extraExplanations = mutableListOf<String>()
             var label = when {
+                h.explanation.contains("umariyyah_case") -> "1/3 residue"
+                h.explanation.contains("himariyya_case") -> "1/3 mushtarakah"
                 h.isNonBlood -> {
                     extraExplanations.add("gharib")
                     "gharib"
@@ -869,6 +871,8 @@ class InheritanceCalculator(val gedcom: Gedcom) {
                         val remaining = spouseShare.denominator - spouseShare.numerator
                         h.share = Fraction(remaining, spouseShare.denominator * 3).simplify()
                         h.explanation = "umariyyah_case"
+                        // Set a special label for the UI to translate
+                        // h.branchLevel = -10 // Hack or just use explanation to detect?
                     } else {
                         h.share = if (hasChildren || sibCount >= 2) Fraction(1, 6) else Fraction(1, 3)
                         h.explanation = if (hasChildren || sibCount >= 2) "mother_1_6" else "mother_1_3"

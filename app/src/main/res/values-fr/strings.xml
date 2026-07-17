@@ -521,4 +521,8 @@
     <string name="mushtarakah">Musharraka</string>
     <string name="inheritance_display">%1$s\n%2$d/%3$d\n%4$s</string>
     <string name="to_share">à partager</string>
+    <string name="one_third_residue">1/3 du reste</string>
+    <string name="one_third_mushtarakah">1/3 (Musharraka)</string>
+    <string name="currency_symbol"> €</string>
+    <string name="inheritance_final">Final\n(%)</string>
 </resources>

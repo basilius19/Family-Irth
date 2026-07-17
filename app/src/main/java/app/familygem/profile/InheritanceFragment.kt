@@ -160,7 +160,7 @@ class InheritanceFragment : BaseFragment() {
             }
         }
         
-        addTextToRow(headerRow, "Final\n(%)", true)
+        addTextToRow(headerRow, getString(R.string.inheritance_final), true)
         
         // Estate Amount Input Header
         val amountHeaderContainer = LinearLayout(context)
@@ -186,8 +186,7 @@ class InheritanceFragment : BaseFragment() {
         amountHeaderContainer.addView(amountHeader)
         
         val euroLabel = TextView(context)
-        euroLabel.text = " €"
-        euroLabel.setTypeface(null, Typeface.BOLD)
+        euroLabel.text = getString(R.string.currency_symbol)
         amountHeaderContainer.addView(euroLabel)
         
         headerRow.addView(amountHeaderContainer)
@@ -251,7 +250,8 @@ class InheritanceFragment : BaseFragment() {
                     "0" -> getString(R.string.mahjub)
                     "gharib" -> getString(R.string.gharib)
                     "reste" -> getString(R.string.asabah)
-                    "1/3 residue" -> if (Locale.getDefault().language == "fr") "1/3 du reste" else "1/3 " + getString(R.string.residue).lowercase()
+                    "1/3 residue" -> getString(R.string.one_third_residue)
+                    "1/3 mushtarakah" -> getString(R.string.one_third_mushtarakah)
                     "ibn_mubarak" -> getString(R.string.ibn_mubarak)
                     "akh_mubarak" -> getString(R.string.akh_mubarak)
                     else -> heirShare.label
@@ -335,7 +335,7 @@ class InheritanceFragment : BaseFragment() {
             addTextToRow(row, percent)
 
             val value = (heirShare.finalPart.toDouble() / heirShare.finalBase) * estateAmount
-            val amountTextStr = String.format(Locale.getDefault(), "%.2f €", value)
+            val amountTextStr = String.format(Locale.getDefault(), "%.2f%s", value, getString(R.string.currency_symbol))
             val amountTv = addTextToRowReturnView(row, amountTextStr)
             amountTv.tag = heirShare
 
@@ -415,7 +415,7 @@ class InheritanceFragment : BaseFragment() {
                 val heirShare = view?.tag as? InheritanceCalculator.HeirShare
                 if (heirShare != null) {
                     val value = (heirShare.finalPart.toDouble() / heirShare.finalBase) * estateAmount
-                    view.text = String.format(Locale.getDefault(), "%.2f €", value)
+                    view.text = String.format(Locale.getDefault(), "%.2f%s", value, getString(R.string.currency_symbol))
                 }
             }
         }

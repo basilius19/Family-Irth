@@ -588,4 +588,8 @@
     <string name="greater_than">Greater than</string>
     <string name="smaller_than">Smaller than</string>
     <string name="all">All</string>
+    <string name="one_third_residue">1/3 of the residue</string>
+    <string name="one_third_mushtarakah">1/3 (Mushtarakah)</string>
+    <string name="currency_symbol"> €</string>
+    <string name="inheritance_final">Final\n(%)</string>
 </resources>
