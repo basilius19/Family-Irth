@@ -369,7 +369,7 @@
     <string name="inheritance">الميراث</string>
     <string name="heir">وارث</string>
     <string name="share">النصيب</string>
-    <string name="masalah">المسألة</string>
+    <string name="masalah">أصل المسألة</string>
     <string name="mahjub">محجوب</string>
     <string name="residue">الباقي</string>
     <string name="estate_value">قيمة التركة</string>
@@ -385,6 +385,10 @@
     <string name="awl_description">عبد الله بن عباس مقابل الجمهور</string>
     <string name="radd">رد</string>
     <string name="tashih">تصحيح</string>
+    <string name="azawjiyah">الزوجية</string>
+    <string name="arradiyah">الردية</string>
+    <string name="aljami3a">الجامعة</string>
+    <string name="asabah">عصبة</string>
     <string name="himariyya_case">المشركة / الحمارية</string>
     <string name="mushtarakah">المشركة</string>
     <string name="to_share">للمشاركة</string>
