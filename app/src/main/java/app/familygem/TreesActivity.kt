@@ -80,9 +80,6 @@ class TreesActivity : AppCompatActivity() {
         })
 
         lifecycleScope.launch {
-            Log.d("TreesActivity", "Populating test cases...")
-            app.familyirth.TestCasesPopulator.populate()
-            Log.d("TreesActivity", "Population finished.")
             withContext(Main) {
                 updateList()
             }

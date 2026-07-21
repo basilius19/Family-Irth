@@ -42,6 +42,7 @@
     <string name="backup_invalid">This backup is invalid.</string>
     <string name="invalid_gedcom">Invalid GEDCOM.</string>
     <string name="tree">Tree</string>
+    <string name="test_cases">Test cases</string>
     <string name="simpsons_tree">The Simpsons Family Tree</string>
     <string name="family_gem_example">Nasab example</string>
     <string name="a_new_tree">A new family tree</string>

@@ -1,7 +1,6 @@
 package app.familygem
 
 import android.app.Activity
-import android.app.DownloadManager
 import android.content.Intent
 import android.content.res.ColorStateList
 import android.net.Uri
@@ -87,10 +86,28 @@ class NewTreeActivity : BaseActivity(R.string.new_tree) {
         }
 
         // Downloads the Simpsons example tree
-        findViewById<Button>(R.id.new_download_example).setOnClickListener {
-            it.isEnabled = false
-            progressView.visibility = View.VISIBLE
-            lifecycleScope.launch(IO) { downloadExample(it as Button) }
+        findViewById<Button>(R.id.new_download_example).setOnClickListener { button ->
+            val options = arrayOf(getString(R.string.simpsons_tree), getString(R.string.test_cases))
+            AlertDialog.Builder(this)
+                .setTitle(R.string.download_example)
+                .setItems(options) { _, which ->
+                    when (which) {
+                        0 -> { // Simpsons
+                            button.isEnabled = false
+                            progressView.visibility = View.VISIBLE
+                            lifecycleScope.launch(IO) { downloadExample(button as Button) }
+                        }
+                        1 -> { // Test Cases
+                            progressView.visibility = View.VISIBLE
+                            lifecycleScope.launch {
+                                app.familyirth.TestCasesPopulator.populate()
+                                startActivity(Intent(this@NewTreeActivity, TreesActivity::class.java))
+                                progressView.visibility = View.GONE
+                            }
+                        }
+                    }
+                }
+                .show()
         }
 
         /** Tries to recover a ZIP backup chosen with SAF. */
@@ -167,45 +184,26 @@ class NewTreeActivity : BaseActivity(R.string.new_tree) {
         Toast.makeText(this, R.string.tree_created, Toast.LENGTH_LONG).show()
     }
 
-    /** Downloads the Simpsons ZIP file from Google Drive into the app's external cache and unzips it. */
+    /** Unzips the Simpsons ZIP file from assets into the app's external cache. */
     private suspend fun downloadExample(downloadButton: Button) {
-        val downloadManager = getSystemService(DOWNLOAD_SERVICE) as DownloadManager
-        val url = "https://www.googleapis.com/drive/v3/files/1yMZgqhHx6_yP-_mjrUULDiNAaFTrAYQv?" +
-                "alt=media&key=AIzaSyDN3OS52Wxs58px8fPcPKOUdC0WBZFOCSY"
         val zipFile = File(externalCacheDir, "the Simpsons.zip")
-        if (zipFile.exists()) zipFile.delete()
-        val request = DownloadManager.Request(url.toUri())
-            .setTitle(getString(R.string.simpsons_tree))
-            .setDescription(getString(R.string.family_gem_example))
-            .setMimeType("application/zip")
-            .setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
-            .setDestinationUri(Uri.fromFile(zipFile))
-        val downloadId = downloadManager.enqueue(request)
-        var finishDownload = false
-        while (!finishDownload) {
-            yield()
-            val cursor = downloadManager.query(DownloadManager.Query().setFilterById(downloadId))
-            if (cursor != null) {
-                if (cursor.moveToFirst()) {
-                    when (cursor.getInt(cursor.getColumnIndexOrThrow(DownloadManager.COLUMN_STATUS))) {
-                        DownloadManager.STATUS_FAILED -> {
-                            withContext(Main) {
-                                progressView.visibility = View.GONE
-                                findViewById<Button>(R.id.new_download_example).isEnabled = true
-                                Toast.makeText(this@NewTreeActivity, R.string.something_wrong, Toast.LENGTH_LONG).show()
-                            }
-                            finishDownload = true
-                        }
-                        DownloadManager.STATUS_SUCCESSFUL -> {
-                            finishDownload = true
-                            TreeUtil.launchUnzipTree(
-                                lifecycleScope, this, zipFile, null, progressView, currentPath,
-                                { startActivity(Intent(this, TreesActivity::class.java)) },
-                                { progressView.visibility = View.GONE; downloadButton.isEnabled = true })
-                        }
-                    }
+
+        try {
+            assets.open("the Simpsons.zip").use { input ->
+                if (zipFile.exists()) zipFile.delete()
+                zipFile.outputStream().use { output ->
+                    input.copyTo(output)
                 }
-                cursor.close()
+            }
+            TreeUtil.launchUnzipTree(
+                lifecycleScope, this, zipFile, null, progressView, currentPath,
+                { startActivity(Intent(this, TreesActivity::class.java)) },
+                { progressView.visibility = View.GONE; downloadButton.isEnabled = true })
+        } catch (e: Exception) {
+            withContext(Main) {
+                progressView.visibility = View.GONE
+                downloadButton.isEnabled = true
+                Toast.makeText(this@NewTreeActivity, R.string.something_wrong, Toast.LENGTH_LONG).show()
             }
         }
     }
