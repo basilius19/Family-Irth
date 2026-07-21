@@ -115,7 +115,7 @@
     <string name="tree_imported_ok">درخت با موفقیت وارد شد.</string>
     <string name="invalid_gedcom">GEDCOM نامعتبر.</string>
     <string name="tree">درخت</string>
-    <string name="family_gem_example">مثال Family Gem</string>
+    <string name="family_gem_example">مثال Nasab</string>
     <string name="download">دانلود</string>
     <string name="persons">افراد</string>
     <string name="generations">نسل‌ها</string>
@@ -364,7 +364,7 @@
     <string name="generate_new">تولید درخت واره جدید از این دو</string>
     <string name="merge_complete">ادغام کامل شد.</string>
     <string name="premium_activated">پریمیوم فعال شد.</string>
-    <string name="unlock_function">این ویژگی در نسخه پریمیوم فامیلی جم قابل باز شدن است.</string>
+    <string name="unlock_function">این ویژگی در نسخه پریمیوم Nasab قابل باز شدن است.</string>
     <string name="lifetime">در طول عمر</string>
     <string name="more_premium">اطلاعات بیشتر در مورد نسخه پریمیوم</string>
     <string name="update_playstore">لطفا برنامه Play Store را به روز کنید.</string>

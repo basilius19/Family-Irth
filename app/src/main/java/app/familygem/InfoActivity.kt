@@ -206,7 +206,7 @@ class InfoActivity : BaseActivity(R.string.info) {
                     program = Generator()
                     h.generator = program
                 }
-                program.value = "FAMILY_GEM"
+                program.value = "NASAB"
                 program.name = getString(R.string.app_name)
                 //program.version = BuildConfig.VERSION_NAME // saveJson() will do that
                 program.generatorCorporation = null

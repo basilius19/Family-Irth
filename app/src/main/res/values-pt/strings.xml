@@ -46,7 +46,7 @@
     <string name="download">Baixar</string>
     <string name="you_can_download">Você agora pode baixar a árvore compartilhada com você.</string>
     <string name="a_new_tree">Uma nova árvore genealógica</string>
-    <string name="family_gem_example">Exemplo Family Gem</string>
+    <string name="family_gem_example">Exemplo Nasab</string>
     <string name="simpsons_tree">A árvore genealógica dos Simpsons</string>
     <string name="tree">Árvore</string>
     <string name="invalid_gedcom">GEDCOM inválido.</string>
@@ -365,7 +365,7 @@
     <string name="merge_tree">Mesclar árvore</string>
     <string name="merge">Mesclar</string>
     <string name="merge_complete">Mesclagem concluída.</string>
-    <string name="unlock_function">Este recurso pode ser desbloqueado com Family Gem Premium.</string>
+    <string name="unlock_function">Este recurso pode ser desbloqueado com Nasab Premium.</string>
     <string name="lifetime">Para a vida</string>
     <string name="more_premium">Mais sobre Premium</string>
     <string name="premium_activated">Premium ativado.</string>

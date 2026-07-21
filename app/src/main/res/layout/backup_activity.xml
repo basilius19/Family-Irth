@@ -39,7 +39,7 @@
                 android:layout_height="wrap_content"
                 android:layout_marginStart="16dp"
                 android:layout_marginEnd="16dp"
-                tools:text="content://com.android.externalstorage.documents/tree/primary:Documents/Family Gem backup" />
+                tools:text="content://com.android.externalstorage.documents/tree/primary:Documents/nasab backup" />
 
             <Button
                 android:id="@+id/backup_button"

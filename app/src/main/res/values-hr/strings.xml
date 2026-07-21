@@ -312,7 +312,7 @@
     <string name="download">Preuzmi</string>
     <string name="you_can_download">Ne možeš preuzeti s tobom dijeljeno stablo.</string>
     <string name="a_new_tree">Novo obiteljsko stablo</string>
-    <string name="family_gem_example">Family Gem primjer</string>
+    <string name="family_gem_example">Nasab primjer</string>
     <string name="download_shared_tree">Preuzmi dijeljeno stablo</string>
     <string name="sure_delete">Sigurno\?</string>
     <string name="pdf_exported_ok">PDF je izvezen.</string>
@@ -372,7 +372,7 @@
     <string name="select_tree">Odaberi stablo za spajanje:</string>
     <string name="generate_new">Stvori novo stablo iz tih dva stabla</string>
     <string name="merge_complete">Spajanje završeno.</string>
-    <string name="unlock_function">Ova se funkcija može otključati s Family Gem Premium.</string>
+    <string name="unlock_function">Ova se funkcija može otključati s Nasab Premium.</string>
     <string name="get_premium">Nabavi Premium</string>
     <string name="choose_output">Odaberi odredište:</string>
     <string name="gedcom_only">Samo GEDCOM datoteka</string>

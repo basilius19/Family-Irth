@@ -43,7 +43,7 @@
     <string name="invalid_gedcom">Invalid GEDCOM.</string>
     <string name="tree">Tree</string>
     <string name="simpsons_tree">The Simpsons Family Tree</string>
-    <string name="family_gem_example">Family-Irth example</string>
+    <string name="family_gem_example">Nasab example</string>
     <string name="a_new_tree">A new family tree</string>
     <string name="you_can_download">You can now download the tree shared with you.</string>
     <string name="download">Download</string>
@@ -456,8 +456,8 @@
     <string name="edit_id">Edit ID</string>
     <string name="invalid_id">Invalid ID</string>
     <string name="existing_id">Already existing ID</string>
-    <string name="family_gem_premium" translatable="false">Family-Irth Premium</string>
-    <string name="unlock_function">This feature can be unlocked with Family-Irth Premium.</string>
+    <string name="family_gem_premium" translatable="false">Nasab Premium</string>
+    <string name="unlock_function">This feature can be unlocked with Nasab Premium.</string>
     <string name="lifetime">Lifetime</string>
     <string name="more_premium">More about Premium</string>
     <string name="get_premium">Get Premium</string>

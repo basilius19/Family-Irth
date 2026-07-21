@@ -53,7 +53,7 @@
     <string name="tree_created">Ново дърво създадено.</string>
     <string name="invalid_gedcom">Невалиден GEDCOM.</string>
     <string name="simpsons_tree">Родословното дърво на Симпсън</string>
-    <string name="family_gem_example">Family Gem пример</string>
+    <string name="family_gem_example">Nasab пример</string>
     <string name="a_new_tree">Ново родословно дърво</string>
     <string name="you_can_download">Можеш да изтеглиш дървото, споделено с теб.</string>
     <string name="persons">Лица</string>
@@ -354,7 +354,7 @@
     <string name="line_2">Линия 2</string>
     <string name="really_delete_family">Това семейство ще бъде изтрито, но членовете на семейството няма да бъдат изтрити.</string>
     <string name="device_date">Дата на устройството</string>
-    <string name="unlock_function">Тази функция може да бъде отключена с Family Gem Premium.</string>
+    <string name="unlock_function">Тази функция може да бъде отключена с Nasab Premium.</string>
     <string name="september">Септември</string>
     <string name="no_name">Без име</string>
     <string name="existing_id">Вече съществуващ ID</string>

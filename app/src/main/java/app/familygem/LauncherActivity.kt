@@ -34,14 +34,14 @@ class LauncherActivity : AppCompatActivity() {
         val startTrees = { startActivity(Intent(this, TreesActivity::class.java)) }
         if (uri != null && !fromHistory) {
             /* The URI could come from a click on various types of links:
-                https://www.familygem.app/share.php?tree=20190802224208
+                https://www.nasab-islam.app/share.php?tree=20190802224208
                     E.g. in a WhatsApp message
-                    Clicked in Chrome in old Androids opens the choice of the app including Family Gem to directly import the tree
+                    Clicked in Chrome in old Androids opens the choice of the app including Nasab to directly import the tree
                     Normally opens the sharing page on the website
-                intent://www.familygem.app/condivisi/20200218134922.zip#Intent;scheme=https;end
+                intent://www.nasab-islam.app/condivisi/20200218134922.zip#Intent;scheme=https;end
                     Official link on the website's sharing page
                     It is the only one that seems guarantee to work, in Chrome, in the browser inside Libero, in the old Android Browser
-                https://www.familygem.app/condivisi/20190802224208.zip
+                https://www.nasab-islam.app/condivisi/20190802224208.zip
                     Direct URL to the ZIP file
                     It works in old Androids, in new ones simply the file is downloaded */
             val dateId = if (uri.path == "/share.php") // Click on the first message received

@@ -308,7 +308,7 @@
     <string name="download">Descárgate</string>
     <string name="you_can_download">Ahora puede descargar el árbol compartido con usted.</string>
     <string name="a_new_tree">Un nuevo árbol genealógico</string>
-    <string name="family_gem_example">Ejemplo de Family Gem</string>
+    <string name="family_gem_example">Ejemplo de Nasab</string>
     <string name="download_shared_tree">Descarga el árbol compartido</string>
     <string name="sure_delete">Realmente eliminar\?</string>
     <string name="pdf_exported_ok">PDF exportado.</string>
@@ -364,7 +364,7 @@
     <string name="merge_into">Combinar %2$s en %1$s</string>
     <string name="generate_new">Generar un nuevo árbol a partir de los dos</string>
     <string name="merge_complete">Fusión completada.</string>
-    <string name="unlock_function">Esta función puede desbloquearse con Family Gem Premium.</string>
+    <string name="unlock_function">Esta función puede desbloquearse con Nasab Premium.</string>
     <string name="lifetime">Para toda la vida</string>
     <string name="more_premium">Más sobre Premium</string>
     <string name="premium_activated">Premium activado.</string>

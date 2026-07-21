@@ -104,7 +104,7 @@
     <string name="invalid_gedcom">Ogiltig GEDCOM-fil.</string>
     <string name="tree">Träd</string>
     <string name="simpsons_tree">Simpsons släktträd</string>
-    <string name="family_gem_example">Exempel Family Gem</string>
+    <string name="family_gem_example">Exempel Nasab</string>
     <string name="a_new_tree">Nytt släktträd</string>
     <string name="download">Ladda</string>
     <string name="persons">Personer</string>
@@ -356,7 +356,7 @@
     <string name="not_married">Ogift</string>
     <string name="shared_by">Används av</string>
     <string name="empty_family_delete">Det finns några tomma familjer kvar.\nVill du radera dem?</string>
-    <string name="unlock_function">Den här funktionen kan låsas upp med Family Gem Premium.</string>
+    <string name="unlock_function">Den här funktionen kan låsas upp med Nasab Premium.</string>
     <string name="double_date">Dubbel</string>
     <string name="primary_media">Primär media</string>
     <string name="move_up">Flytta upp</string>

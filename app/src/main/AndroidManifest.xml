@@ -96,7 +96,7 @@
                 <category android:name="android.intent.category.BROWSABLE" />
 
                 <data
-                    android:host="www.familygem.app"
+                    android:host="www.nasab-islam.app"
                     android:path="/share.php"
                     android:scheme="https" />
             </intent-filter>
@@ -107,7 +107,7 @@
                 <category android:name="android.intent.category.BROWSABLE" />
 
                 <data
-                    android:host="www.familygem.app"
+                    android:host="www.nasab-islam.app"
                     android:pathPattern="/condivisi/.*.zip"
                     android:scheme="https" />
             </intent-filter>

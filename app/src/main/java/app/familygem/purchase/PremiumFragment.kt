@@ -27,7 +27,7 @@ class PremiumFragment : Fragment(R.layout.premium_fragment) {
         if (Global.settings.premium) model.show.value = PremiumViewModel.Show.ACTIVATED
         else model.show.value = PremiumViewModel.Show.ADVERTISEMENT
         binding.premiumMore.setOnClickListener {
-            startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://www.familygem.app/premium")))
+            startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://www.nasab-islam.app/premium")))
         }
         return binding.root
     }

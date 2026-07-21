@@ -1228,7 +1228,7 @@ public class U {
      */
     public static JSONObject getCredential(String request) {
         try {
-            URL url = new URL("https://www.familygem.app/credential.php");
+            URL url = new URL("https://www.nasab-islam.app/credential.php");
             HttpURLConnection connection = (HttpURLConnection)url.openConnection();
             connection.setRequestMethod("POST");
             OutputStream stream = connection.getOutputStream();

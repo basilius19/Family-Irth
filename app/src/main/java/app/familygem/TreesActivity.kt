@@ -252,7 +252,7 @@ class TreesActivity : AppCompatActivity() {
         bar.title = getString(R.string.trees)
         bar.inflateMenu(R.menu.trees_menu)
         bar.menu.findItem(R.id.treesMenu_help).setOnMenuItemClickListener {
-            startActivity(Intent(Intent.ACTION_VIEW, "https://github.com/michelesalvador/FamilyGem/wiki".toUri()))
+            startActivity(Intent(Intent.ACTION_VIEW, "https://github.com/Nasab-app/Nasab/wiki".toUri()))
             return@setOnMenuItemClickListener false
         }
         bar.menu.findItem(R.id.treesMenu_settings).setOnMenuItemClickListener {

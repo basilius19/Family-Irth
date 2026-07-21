@@ -34,7 +34,7 @@
     <string name="submitter">Податель</string>
     <string name="corporation">Корпорация</string>
     <string name="software">Программа</string>
-    <string name="family_gem_example">Пример Family Gem</string>
+    <string name="family_gem_example">Пример Nasab</string>
     <string name="complex_tree_advanced_tools">Это дерево выглядит довольно сложным.
 \nВы хотите видеть дополнительные инструменты для лучшего управления им\?</string>
     <string name="make_default">Главный податель</string>
@@ -368,7 +368,7 @@
     <string name="lifetime">Пожизненно</string>
     <string name="more_premium">Узнать больше о Premium</string>
     <string name="premium_activated">Premium активирован.</string>
-    <string name="unlock_function">Эта функция может быть доступна с Family Gem Premium.</string>
+    <string name="unlock_function">Эта функция может быть доступна с Nasab Premium.</string>
     <string name="update_playstore">Пожалуйста, обновите Play Store.</string>
     <string name="merge_into">Объединить %2$s в %1$s</string>
     <string name="get_premium">Получить Premium</string>

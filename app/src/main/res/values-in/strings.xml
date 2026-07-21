@@ -43,7 +43,7 @@
     <string name="backup_invalid">Backup ini tidak benar.</string>
     <string name="invalid_gedcom">GEDCOM ini tidak benar.</string>
     <string name="tree">Silsilah</string>
-    <string name="family_gem_example">Contoh Family Gem</string>
+    <string name="family_gem_example">Contoh Nasab</string>
     <string name="you_can_download">Kamu sekarang dapat mengunduh silsilah yang dibagikan ke kamu.</string>
     <string name="download">Unduh</string>
     <string name="tap_add_tree">Ketuk untuk menambahkan silsilah.</string>

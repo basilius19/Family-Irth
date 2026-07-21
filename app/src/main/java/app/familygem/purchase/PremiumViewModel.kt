@@ -196,7 +196,7 @@ class PremiumViewModel(application: Application) : AndroidViewModel(application)
      */
     private fun verifyPurchase(purchase: Purchase) {
         try {
-            val url = URL("https://www.familygem.app/purchase.php")
+            val url = URL("https://www.nasab-islam.app/purchase.php")
             val connection = url.openConnection() as HttpURLConnection
             connection.requestMethod = "POST"
             val stream = connection.outputStream
@@ -276,7 +276,7 @@ class PremiumViewModel(application: Application) : AndroidViewModel(application)
      */
     private fun registerConsumedPurchase(purchaseToken: String) {
         try {
-            val url = URL("https://www.familygem.app/consume.php")
+            val url = URL("https://www.nasab-islam.app/consume.php")
             val connection = url.openConnection() as HttpURLConnection
             connection.requestMethod = "POST"
             val stream = connection.outputStream

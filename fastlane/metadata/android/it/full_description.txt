@@ -1,6 +1,6 @@
-Family Gem è un'app gratutita per Android che ti consente di creare alberi genealogici completi.
+Nasab è un'app gratutita per Android che ti consente di creare alberi genealogici completi.
 
-Con Family Gem puoi:
+Con Nasab puoi:
 
 * Creare un albero genealogico da zero, inserendo nomi, date, luoghi, eventi, foto e fonti.
 * Importare un albero esistente attraverso un file GEDCOM e modificarlo come preferisci.

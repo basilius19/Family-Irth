@@ -34,7 +34,7 @@
     <string name="backup_invalid">Ez a biztonsági másolat érvénytelen.</string>
     <string name="import_backup">Állítson vissza egy ZIP biztonsági másolatot</string>
     <string name="simpsons_tree">Simpsons családfa</string>
-    <string name="family_gem_example">Family Gem példa</string>
+    <string name="family_gem_example">Nasab példa</string>
     <string name="a_new_tree">Új családfa</string>
     <string name="you_can_download">Most már letöltheti az Önnel megosztott fát.</string>
     <string name="download">Letöltés</string>
@@ -369,7 +369,7 @@
     <string name="merge_complete">Egyesítés befejeződött.</string>
     <string name="gedcom_media_zip">GEDCOM a %d médiával egy ZIP fájlban</string>
     <string name="gedcom_only">Csak GEDCOM fájl</string>
-    <string name="unlock_function">Ezt a funkciót a Family Gem Premium szolgáltatással lehet feloldani.</string>
+    <string name="unlock_function">Ezt a funkciót a Nasab Premium szolgáltatással lehet feloldani.</string>
     <string name="lifetime">Élethosszig tartó</string>
     <string name="get_premium">Szerezd Premium</string>
     <string name="more_premium">Többet a Premium</string>

@@ -155,7 +155,7 @@
     <string name="christening">Krikštijimas</string>
     <string name="country">Valstybė</string>
     <string name="diagram_settings">Diagramos nustatymai</string>
-    <string name="unlock_function">Šis įrankis prieinamas su Family Gem Premium.</string>
+    <string name="unlock_function">Šis įrankis prieinamas su Nasab Premium.</string>
     <string name="relatives">Giminaičiai</string>
     <string name="partners">Sutuoktiniai</string>
     <string name="december">Gruodis</string>
@@ -238,7 +238,7 @@
     <string name="shares">Bendrinimai</string>
     <string name="a_new_tree">Naujas šeimos medis</string>
     <string name="share_with">Bendrinti su</string>
-    <string name="family_gem_example">Family Gem pavyzdys</string>
+    <string name="family_gem_example">Nasab pavyzdys</string>
     <string name="info">Informacija</string>
     <string name="generations">Kartos</string>
     <string name="source">Šaltinis</string>

@@ -199,7 +199,7 @@
     <string name="generations">Generacioj</string>
     <string name="generation">Generacio</string>
     <string name="tap_add_tree">Tuŝetu por aldoni familian arbon.</string>
-    <string name="family_gem_example">Family Gem ekzemplo</string>
+    <string name="family_gem_example">Nasab ekzemplo</string>
     <string name="backup_invalid">Ĉi tiu savkopio ne estas valida.</string>
     <string name="import_backup">Restaŭri ZIP savkopion</string>
     <string name="import_gedcom">Enporti GEDCOM dosieron</string>
@@ -373,7 +373,7 @@
     <string name="merge">Kunfandi</string>
     <string name="select_tree">Elektu arbon por kunfandi:</string>
     <string name="choose_output">Elektu lokon:</string>
-    <string name="unlock_function">Ĉi tiu funkcio povas esti malŝlosita per Family Gem Premium.</string>
+    <string name="unlock_function">Ĉi tiu funkcio povas esti malŝlosita per Nasab Premium.</string>
     <string name="premium_activated">Premium aktivigita.</string>
     <string name="lifetime">Dumviva</string>
     <string name="update_playstore">Bonvolu ĝisdatigi la apon de Play Store.</string>

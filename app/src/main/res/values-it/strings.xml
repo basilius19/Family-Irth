@@ -44,7 +44,7 @@
     <string name="invalid_gedcom">GEDCOM non valido.</string>
     <string name="tree">Albero</string>
     <string name="simpsons_tree">Albero dei Simpson</string>
-    <string name="family_gem_example">Un esempio per Family Gem</string>
+    <string name="family_gem_example">Un esempio per Nasab</string>
     <!-- TreesActivity -->
     <string name="a_new_tree">Un nuovo albero genealogico</string>
     <string name="you_can_download">Ora puoi scaricare l\'albero condiviso con te.</string>
@@ -445,7 +445,7 @@
     <string name="invalid_id">ID non valido</string>
     <string name="existing_id">ID già esistente</string>
     <!-- Purchase -->
-    <string name="unlock_function">Questa funzionalità può essere sbloccata con Family Gem Premium.</string>
+    <string name="unlock_function">Questa funzionalità può essere sbloccata con Nasab Premium.</string>
     <string name="lifetime">A vita</string>
     <string name="more_premium">Più info su Premium</string>
     <string name="get_premium">Ottieni Premium</string>

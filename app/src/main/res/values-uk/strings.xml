@@ -293,7 +293,7 @@
     <string name="download">Завантажити</string>
     <string name="you_can_download">Тепер ви можете завантажити спільне з вами дерево.</string>
     <string name="a_new_tree">Нове сімейне дерево</string>
-    <string name="family_gem_example">Приклад Family Gem</string>
+    <string name="family_gem_example">Приклад Nasab</string>
     <string name="download_shared_tree">Завантажити спільне дерево</string>
     <string name="sure_delete">Ви впевнені\?</string>
     <string name="approximate">Приблизно</string>
@@ -365,7 +365,7 @@
     <string name="choose_output">Виберіть місце::</string>
     <string name="generate_new">Створіть нове дерево з двох</string>
     <string name="merge_complete">Об\'єднання завершено.</string>
-    <string name="unlock_function">Цю функцію можна розблокувати за допомогою Family Gem Premium.</string>
+    <string name="unlock_function">Цю функцію можна розблокувати за допомогою Nasab Premium.</string>
     <string name="lifetime">Пожиттєво</string>
     <string name="more_premium">Більше про Premium</string>
     <string name="update_playstore">Оновите програму Play Store.</string>

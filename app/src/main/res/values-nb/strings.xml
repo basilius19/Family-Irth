@@ -310,8 +310,8 @@
     <string name="tap_add_tree">Trykk for å legge til et slektstre.</string>
     <string name="download">Laste</string>
     <string name="you_can_download">Du kan nå laste ned treet felles med deg.</string>
-    <string name="a_new_tree">Family Gem example</string>
-    <string name="family_gem_example">Familien Gem eksempel</string>
+    <string name="a_new_tree">Nasab example</string>
+    <string name="family_gem_example">Nasab eksempel</string>
     <string name="download_shared_tree">Last ned det delte treet</string>
     <string name="repositories">Arkiver</string>
     <string name="sure_delete">Er du sikker\?</string>
@@ -370,7 +370,7 @@
     <string name="premium_activated">Premium aktivert.</string>
     <string name="are_same_person">Er vedkommende samme person\?</string>
     <string name="get_premium">Skaff Premium</string>
-    <string name="unlock_function">Denne funksjonen kan låses opp med Family Gem Premium.</string>
+    <string name="unlock_function">Denne funksjonen kan låses opp med Nasab Premium.</string>
     <string name="lifetime">Livstid</string>
     <string name="merge">Slå sammen</string>
     <string name="select_tree">Velg treet som skal slås sammen:</string>

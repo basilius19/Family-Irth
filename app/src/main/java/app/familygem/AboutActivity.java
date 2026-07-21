@@ -20,7 +20,7 @@ public class AboutActivity extends BaseActivity {
 
         TextView webSite = findViewById(R.id.about_link);
         if (Global.settings.premium)
-            webSite.setOnClickListener(view -> startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse("https://www.familygem.app"))));
+            webSite.setOnClickListener(view -> startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse("https://www.nasab-islam.app"))));
         else
             webSite.setVisibility(View.GONE);
     }

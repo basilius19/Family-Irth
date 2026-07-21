@@ -25,7 +25,7 @@
     <string name="invalid_gedcom">Ugyldig GEDCOM.</string>
     <string name="tree">Træ</string>
     <string name="simpsons_tree">The Simpsons Slægtstræ</string>
-    <string name="family_gem_example">Eksempel på familiejuvel</string>
+    <string name="family_gem_example">Eksempel på Nasab</string>
     <string name="a_new_tree">Et nyt slægtstræ</string>
     <string name="delete">Slet</string>
     <string name="existing_family">Familie eksisterer allerede</string>
@@ -366,7 +366,7 @@
     <string name="choose_output">Vælg destinationen:</string>
     <string name="merge_into">Sammenlæg %2$s i %1$s</string>
     <string name="generate_new">Generer et nyt træ fra de to</string>
-    <string name="unlock_function">Denne funktion kan låses op med Family Gem Premium.</string>
+    <string name="unlock_function">Denne funktion kan låses op med Nasab Premium.</string>
     <string name="lifetime">Livstid</string>
     <string name="more_premium">Mere om Premium</string>
     <string name="premium_activated">Premium aktiveret.</string>

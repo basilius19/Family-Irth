@@ -85,7 +85,7 @@
     <string name="backup_invalid">هذا النسخة الاحتياطية غير صالحة.</string>
     <string name="invalid_gedcom">GEDCOM غير صالح.</string>
     <string name="simpsons_tree">شجرة عائلة سيمبسون</string>
-    <string name="family_gem_example">مثال فاميلي جيم</string>
+    <string name="family_gem_example">مثال Nasab</string>
     <string name="download">نزّل</string>
     <string name="tap_add_tree">المس لاضافة شجرة عائلة.</string>
     <string name="persons">أشخاص</string>

@@ -37,7 +37,7 @@
     <string name="invalid_gedcom">无效的GEDCOM文件。</string>
     <string name="tree">家谱</string>
     <string name="simpsons_tree">Simpsons 家的家谱</string>
-    <string name="family_gem_example">家谱Gem示例</string>
+    <string name="family_gem_example">Nasab示例</string>
     <string name="download">下载</string>
     <string name="tap_add_tree">点击添加一个家谱。</string>
     <string name="persons">人员</string>
@@ -384,7 +384,7 @@
     <string name="update_playstore">请更新Play Store至最新版。</string>
     <string name="help">帮助</string>
     <string name="choose_folder">选择文件夹</string>
-    <string name="unlock_function">Family Gem高级版可解锁此功能。</string>
+    <string name="unlock_function">Nasab高级版可解锁此功能。</string>
     <string name="premium_deactivated">高级版已停用。</string>
     <string name="merge">合并</string>
     <string name="export_png">导出 PNG</string>

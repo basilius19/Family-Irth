@@ -194,9 +194,9 @@ object TreeUtil {
     /** Saves the GEDCOM tree as JSON. */
     suspend fun saveJson(gedcom: Gedcom, treeId: Int, makeBackup: Boolean = Global.settings.backup) {
         gedcom.header?.apply {
-            if (generator?.value == "FAMILY_GEM") { // Only if header is by Family Gem
+            if (generator?.value == "NASAB") { // Only if header is by Nasab
                 dateTime = ChangeUtil.actualDateTime()
-                // If necessary updates the version of Family Gem
+                // If necessary updates the version of Nasab
                 if (generator.version != BuildConfig.VERSION_NAME) generator.version = BuildConfig.VERSION_NAME
             }
         }
@@ -240,7 +240,7 @@ object TreeUtil {
     fun createHeader(fileName: String): Header {
         val header = Header()
         val app = Generator()
-        app.value = "FAMILY_GEM"
+        app.value = "Nasab"
         app.name = Global.context.getString(R.string.app_name)
         app.version = BuildConfig.VERSION_NAME
         header.generator = app

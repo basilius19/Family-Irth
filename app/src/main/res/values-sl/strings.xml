@@ -107,7 +107,7 @@
     <string name="name_of_tree">Naslov drevesa</string>
     <string name="create">Ustvariti</string>
     <string name="backup_invalid">Ta varnostna kopija je neveljavna.</string>
-    <string name="family_gem_example">Primer Family Gem</string>
+    <string name="family_gem_example">Primer Nasab</string>
     <string name="a_new_tree">Novo družinsko drevo</string>
     <string name="download">Prenesti</string>
     <string name="tap_add_tree">Tapnite, če želite dodati družinsko drevo.</string>
@@ -365,7 +365,7 @@
     <string name="merge_complete">Združitev zaključeno.</string>
     <string name="choose_output">Izberiti lokacijo:</string>
     <string name="generate_new">Ustvariti novo drevo iz dveh</string>
-    <string name="unlock_function">To funkcijo lahko odklenete pomočjo Family Gem Premium.</string>
+    <string name="unlock_function">To funkcijo lahko odklenete pomočjo Nasab Premium.</string>
     <string name="lifetime">Doživljenjsko</string>
     <string name="more_premium">Več o Premium</string>
     <string name="update_playstore">Posodobite aplikacijo Trgovina Play.</string>

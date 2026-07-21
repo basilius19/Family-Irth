@@ -309,7 +309,7 @@
     <string name="update_header">Kopfzeile aktualisieren</string>
     <string name="download">Herunterladen</string>
     <string name="a_new_tree">Neuer Stammbaum</string>
-    <string name="family_gem_example">Family Gem Beispiel</string>
+    <string name="family_gem_example">Nasab Beispiel</string>
     <string name="download_shared_tree">Geteilten Stammbaum herunterladen</string>
     <string name="sure_delete">Sicher\?</string>
     <string name="pdf_exported_ok">PDF exportiert.</string>
@@ -366,7 +366,7 @@
     <string name="select_tree">Wählen Sie einen Stammbaum zum Zusammenführen aus:</string>
     <string name="choose_output">Wähle einen Standort:</string>
     <string name="generate_new">Erstellen eines neuen Stammbaums aus zwei</string>
-    <string name="unlock_function">Diese Funktion kann mit Family Gem Premium freigeschaltet werden.</string>
+    <string name="unlock_function">Diese Funktion kann mit Nasab Premium freigeschaltet werden.</string>
     <string name="lifetime">Lebenslang</string>
     <string name="more_premium">Mehr zu Premium</string>
     <string name="premium_activated">Premium aktiviert.</string>

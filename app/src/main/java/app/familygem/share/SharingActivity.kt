@@ -223,7 +223,7 @@ class SharingActivity : BaseActivity(R.string.share_tree) {
      */
     private suspend fun sendShareData() {
         try {
-            val url = URL("https://www.familygem.app/insert_share.php")
+            val url = URL("https://www.nasab-islam.app/insert_share.php")
             val connection = url.openConnection() as HttpURLConnection
             connection.requestMethod = "POST"
             val stream: OutputStream = BufferedOutputStream(connection.outputStream)
@@ -301,7 +301,7 @@ class SharingActivity : BaseActivity(R.string.share_tree) {
         val intent = Intent(Intent.ACTION_SEND)
         intent.type = "text/plain"
         intent.putExtra(Intent.EXTRA_SUBJECT, getString(R.string.sharing_tree))
-        intent.putExtra(Intent.EXTRA_TEXT, getString(R.string.click_this_link, "https://www.familygem.app/share.php?tree=$dateId"))
+        intent.putExtra(Intent.EXTRA_TEXT, getString(R.string.click_this_link, "https://www.nasab-islam.app/share.php?tree=$dateId"))
         /* Tornando indietro da una app di messaggistica il requestCode 35417 arriva sempre corretto
             Invece il resultCode può essere RESULT_OK o RESULT_CANCELED a capocchia
             Ad esempio da Gmail ritorna indietro sempre con RESULT_CANCELED sia che l'email è stata inviata o no
