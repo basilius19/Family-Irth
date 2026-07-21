@@ -1,4 +1,4 @@
-package app.familyirth
+package app.nasab
 
 import android.util.Log
 import org.folg.gedcom.model.*

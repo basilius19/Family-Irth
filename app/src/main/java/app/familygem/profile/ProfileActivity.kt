@@ -521,7 +521,7 @@ class ProfileActivity : AppCompatActivity() {
                 Toast.makeText(this, getString(R.string.this_is_root, U.properName(person)), Toast.LENGTH_LONG).show()
             }
             6 -> { // Inheritance settings
-                app.familyirth.ui.InheritanceUtil.showSettingsDialog(this) {
+                app.nasab.ui.InheritanceUtil.showSettingsDialog(this) {
                     adapter.notifyPagesChanged()
                 }
             }

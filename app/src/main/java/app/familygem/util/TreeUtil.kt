@@ -536,8 +536,10 @@ object TreeUtil {
                 }
             }
             val inputStream = zipFile?.inputStream() ?: context.contentResolver.openInputStream(zipUri!!)
-            val uri = zipUri ?: Uri.fromFile(zipFile)
-            val fileSize = context.contentResolver.openAssetFileDescriptor(uri, "r")?.use { it.length }?.toLong() ?: 0
+            val fileSize = if (zipFile != null) zipFile.length() else {
+                val uri = zipUri!!
+                context.contentResolver.openAssetFileDescriptor(uri, "r")?.use { it.length }?.toLong() ?: 0
+            }
             val result = unzipBackupFile(inputStream!!, context, treeId, mediaDir!!, progress!!, fileSize)
             // PartialSuccessException is thrown after creating the tree entry
             if (result.isFailure && result.exceptionOrNull() !is PartialSuccessException) throw result.exceptionOrNull()!!

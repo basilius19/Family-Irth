@@ -23,11 +23,11 @@ android {
         }
     }
     defaultConfig {
-        applicationId = 'app.familyirth'
+        applicationId = 'app.nasab'
         minSdk = 21
         targetSdk = 36.1
         versionCode = 23
-        versionName = '0.1.8.2'
+        versionName = '0.1.14.2'
         resourceConfigurations += ['ar', 'bg', 'ckb', 'cs', 'da', 'de', 'en', 'eo', 'es', 'fa', 'fr', 'hr', 'hu', 'in', 'it', 'iw', 'kn',
                                    'lt', 'mr', 'nb', 'nl', 'pl', 'pt', 'ru', 'sk', 'sl', 'sr', 'sv', 'ta', 'ti', 'tr', 'uk', 'vi', 'zh']
         def passKey = ''

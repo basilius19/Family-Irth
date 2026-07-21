@@ -1,4 +1,4 @@
-package app.familyirth.ui
+package app.nasab.ui
 
 import android.os.Bundle
 import android.view.MenuItem

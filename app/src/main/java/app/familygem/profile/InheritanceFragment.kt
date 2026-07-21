@@ -21,7 +21,7 @@ import androidx.core.content.ContextCompat
 import app.familygem.Global
 import app.familygem.R
 import app.familygem.U
-import app.familyirth.engine.InheritanceCalculator
+import app.nasab.engine.InheritanceCalculator
 import java.util.Locale
 
 class InheritanceFragment : BaseFragment() {

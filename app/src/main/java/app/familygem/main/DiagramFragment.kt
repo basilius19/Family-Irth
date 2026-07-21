@@ -71,7 +71,7 @@ import app.familygem.util.delete
 import app.familygem.util.getFamilyLabels
 import app.familygem.util.getSpouseRefs
 import app.familygem.util.sex
-import app.familyirth.engine.InheritanceCalculator
+import app.nasab.engine.InheritanceCalculator
 import graph.gedcom.Bond
 import graph.gedcom.CurveLine
 import graph.gedcom.Graph
@@ -149,7 +149,7 @@ class DiagramFragment : BaseFragment(R.layout.diagram_fragment) {
             settings.setOnMenuItemClickListener { item ->
                 when (item.itemId) {
                     0 -> startActivity(Intent(context(), DiagramSettingsActivity::class.java))
-                    3 -> app.familyirth.ui.InheritanceUtil.showSettingsDialog(context()) { refreshAll() }
+                    3 -> app.nasab.ui.InheritanceUtil.showSettingsDialog(context()) { refreshAll() }
                     4 -> GedcomScripts.showScriptsDialog(context(), Global.settings.openTree) { refreshAll() }
                     1 -> generatePng() 
                     2 -> generatePdf() 

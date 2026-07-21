@@ -95,7 +95,7 @@ class MainActivity : AppCompatActivity(), NavigationView.OnNavigationItemSelecte
 
             override fun onMenuItemSelected(menuItem: MenuItem): Boolean {
                 if (menuItem.itemId == R.id.menu_inheritance_settings) {
-                    app.familyirth.ui.InheritanceUtil.showSettingsDialog(this@MainActivity) {
+                    app.nasab.ui.InheritanceUtil.showSettingsDialog(this@MainActivity) {
                         refreshInterface()
                     }
                     return true
@@ -134,7 +134,7 @@ class MainActivity : AppCompatActivity(), NavigationView.OnNavigationItemSelecte
 
     override fun onNavigationItemSelected(item: MenuItem): Boolean {
         if (item.itemId == R.id.menu_inheritance_settings) {
-            app.familyirth.ui.InheritanceUtil.showSettingsDialog(this) {
+            app.nasab.ui.InheritanceUtil.showSettingsDialog(this) {
                 refreshInterface()
             }
         } else if (item.itemId == R.id.menu_diagram && isCurrentFragment(DiagramFragment::class.java)) {

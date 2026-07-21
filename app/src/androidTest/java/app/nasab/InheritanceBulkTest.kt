@@ -1,7 +1,7 @@
-package app.familyirth
+package app.nasab
 
 import androidx.test.ext.junit.runners.AndroidJUnit4
-import app.familyirth.util.InheritanceVerifier
+import app.nasab.util.InheritanceVerifier
 import kotlinx.coroutines.runBlocking
 import org.junit.Test
 import org.junit.runner.RunWith

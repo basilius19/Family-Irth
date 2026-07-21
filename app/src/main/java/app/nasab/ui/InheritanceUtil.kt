@@ -1,4 +1,4 @@
-package app.familyirth.ui
+package app.nasab.ui
 
 import android.content.Context
 import android.content.Intent

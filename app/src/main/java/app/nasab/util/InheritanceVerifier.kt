@@ -1,9 +1,9 @@
-package app.familyirth.util
+package app.nasab.util
 
 import android.util.Log
 import app.familygem.Global
 import app.familygem.util.TreeUtil
-import app.familyirth.engine.InheritanceCalculator
+import app.nasab.engine.InheritanceCalculator
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 

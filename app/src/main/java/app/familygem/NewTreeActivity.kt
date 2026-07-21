@@ -100,7 +100,7 @@ class NewTreeActivity : BaseActivity(R.string.new_tree) {
                         1 -> { // Test Cases
                             progressView.visibility = View.VISIBLE
                             lifecycleScope.launch {
-                                app.familyirth.TestCasesPopulator.populate()
+                                app.nasab.TestCasesPopulator.populate()
                                 startActivity(Intent(this@NewTreeActivity, TreesActivity::class.java))
                                 progressView.visibility = View.GONE
                             }
@@ -189,16 +189,23 @@ class NewTreeActivity : BaseActivity(R.string.new_tree) {
         val zipFile = File(externalCacheDir, "the Simpsons.zip")
 
         try {
-            assets.open("the Simpsons.zip").use { input ->
+            val assetName = assets.list("")?.find { it.contains("Simpsons", ignoreCase = true) && it.endsWith(".zip") }
+                ?: throw Exception("Simpsons asset not found")
+
+            assets.open(assetName).use { input ->
                 if (zipFile.exists()) zipFile.delete()
                 zipFile.outputStream().use { output ->
                     input.copyTo(output)
                 }
             }
-            TreeUtil.launchUnzipTree(
-                lifecycleScope, this, zipFile, null, progressView, currentPath,
-                { startActivity(Intent(this, TreesActivity::class.java)) },
-                { progressView.visibility = View.GONE; downloadButton.isEnabled = true })
+            
+            // Using a slightly different approach to avoid common crash points
+            withContext(Main) {
+                TreeUtil.launchUnzipTree(
+                    lifecycleScope, this@NewTreeActivity, zipFile, null, progressView, currentPath,
+                    { startActivity(Intent(this@NewTreeActivity, TreesActivity::class.java)) },
+                    { progressView.visibility = View.GONE; downloadButton.isEnabled = true })
+            }
         } catch (e: Exception) {
             withContext(Main) {
                 progressView.visibility = View.GONE
