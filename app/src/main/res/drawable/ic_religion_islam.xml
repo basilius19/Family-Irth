@@ -4,9 +4,10 @@
     android:viewportWidth="24"
     android:viewportHeight="24">
     <path
-        android:strokeColor="#000000"
-        android:strokeWidth="1.5"
-        android:strokeLineCap="round"
-        android:strokeLineJoin="round"
-        android:pathData="M11,4.5c-4.14,0 -7.5,3.36 -7.5,7.5s3.36,7.5 7.5,7.5c1.47,0 2.84,-0.43 3.99,-1.16c-2.43,-0.92 -4.14,-3.27 -4.14,-6.04c0,-2.91 1.88,-5.37 4.5,-6.26c-1.15,-0.66 -2.46,-1.04 -3.85,-1.04z M17,8l0.8,1.6l1.7,0.2l-1.2,1.2l0.3,1.8l-1.6,-0.8l-1.6,0.8l0.3,-1.8l-1.2,-1.2l1.7,-0.2z"/>
+        android:fillColor="#1B5E20"
+        android:pathData="M20,4.5 A9.5,9.5 0 1 0 20,19.5 A8,8 0 1 1 20,4.5 Z" />
+    <!-- Étoile centrée et proportionnée -->
+    <path
+        android:fillColor="#1B5E20"
+        android:pathData="M18.5,9.5l0.6,1.8l1.9,0l-1.5,1.1l0.6,1.8l-1.5,-1.1l-1.5,1.1l0.6,-1.8l-1.5,-1.1l1.9,0z" />
 </vector>

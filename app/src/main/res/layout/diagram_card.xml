@@ -44,40 +44,35 @@
             android:layout_width="26dp"
             android:layout_height="26dp"
             android:padding="2dp"
-            app:srcCompat="@drawable/menu_persona"
-            app:tint="@color/text" />
+            app:srcCompat="@drawable/menu_persona" />
 
         <ImageView
             android:id="@+id/icon_sex"
             android:layout_width="26dp"
             android:layout_height="26dp"
             android:padding="2dp"
-            app:srcCompat="@drawable/ic_sex_herma"
-            app:tint="@color/text" />
+            app:srcCompat="@drawable/ic_sex_herma" />
 
         <ImageView
             android:id="@+id/icon_religion"
             android:layout_width="26dp"
             android:layout_height="26dp"
             android:padding="2dp"
-            app:srcCompat="@drawable/ic_religion_islam"
-            app:tint="@color/text" />
+            app:srcCompat="@drawable/ic_religion_islam" />
 
         <ImageView
             android:id="@+id/icon_liberty"
             android:layout_width="26dp"
             android:layout_height="26dp"
             android:padding="2dp"
-            app:srcCompat="@drawable/ic_freedom_free"
-            app:tint="@color/text" />
+            app:srcCompat="@drawable/ic_freedom_free" />
 
         <ImageView
             android:id="@+id/icon_pregnancy"
             android:layout_width="26dp"
             android:layout_height="26dp"
             android:padding="2dp"
-            app:srcCompat="@drawable/ic_pregnant"
-            app:tint="@color/text" />
+            app:srcCompat="@drawable/ic_pregnant" />
     </LinearLayout>
 
     <LinearLayout

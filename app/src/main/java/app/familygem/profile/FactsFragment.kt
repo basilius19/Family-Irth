@@ -242,9 +242,9 @@ class FactsFragment : BaseFragment() {
                     }
                     textView.isVisible = true
                     iconView.setImageResource(when {
-                        isDead -> R.drawable.defunto
-                        isDisa -> R.drawable.ic_disappeared
-                        else -> R.drawable.menu_persona
+                        isDead -> R.drawable.ic_status_dead
+                        isDisa -> R.drawable.ic_status_disappeared
+                        else -> R.drawable.ic_status_alive
                     })
                     iconView.isVisible = true
                 }

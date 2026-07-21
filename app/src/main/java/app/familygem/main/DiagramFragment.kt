@@ -528,9 +528,9 @@ class DiagramFragment : BaseFragment(R.layout.diagram_fragment) {
                     val isDead = U.isDead(person)
                     val isDisa = person.eventsFacts.any { it.tag == "_DISA" && it.value == "Y" }
                     iconLife.setImageResource(when {
-                        isDead -> R.drawable.defunto
-                        isDisa -> R.drawable.ic_disappeared
-                        else -> R.drawable.menu_persona
+                        isDead -> R.drawable.ic_status_dead
+                        isDisa -> R.drawable.ic_status_disappeared
+                        else -> R.drawable.ic_status_alive
                     })
                     findViewById<View>(R.id.card_mourn).visibility = if (isDead) VISIBLE else GONE
                     // Religion
