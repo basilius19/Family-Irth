@@ -1,13 +1,13 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="primary">#960F3E</color>
-    <color name="primary_dark">#720426</color>
-    <color name="primary_light">#BE4265</color>
-    <color name="primary_grayed">#8A6270</color>
-    <color name="accent">#E99725</color>
-    <color name="accent_medium">#FCC762</color>
-    <color name="accent_light">#FFE6AA</color>
-    <color name="icon">#FFC42F</color>
+    <color name="primary">#002B5B</color>
+    <color name="primary_dark">#001F42</color>
+    <color name="primary_light">#2E5685</color>
+    <color name="primary_grayed">#5C7899</color>
+    <color name="accent">#C59D5F</color>
+    <color name="accent_medium">#D9BA8B</color>
+    <color name="accent_light">#EBD7B8</color>
+    <color name="icon">#C59D5F</color>
     <color name="background">#FAFAFA</color>
     <color name="back_element">#FFF</color>
     <color name="back_veiled">#CCFFFFFF</color>
@@ -16,7 +16,7 @@
     <color name="text_veiled">#AA000000</color>
     <color name="black_veiled">#66000000</color>
     <color name="disabled">#BBB</color>
-    <color name="link">#960F3E</color>
+    <color name="link">#002B5B</color>
     <color name="consumed">#DDD</color>
     <color name="male">#44AAFF</color>
     <color name="female">#FF66DD</color>
@@ -24,8 +24,8 @@
     <color name="undefined">#999</color>
     <color name="partner_screen">#CCCCCC</color>
     <color name="partner_print">#E6E6E6</color>
-    <color name="diagram_lines_screen">#FFFFFF</color>
-    <color name="diagram_lines_print">#666666</color>
+    <color name="diagram_lines_screen">#EBD7B8</color>
+    <color name="diagram_lines_print">#C59D5F</color>
     <color name="source">#FFCC66</color>
     <color name="source_citation">#FFEEAA</color>
     <color name="repository">#AA9988</color>
