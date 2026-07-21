@@ -201,7 +201,7 @@ class FactsFragment : BaseFragment() {
                             val deleteView = ImageView(context)
                             deleteView.setImageResource(R.drawable.ex)
                             deleteView.setPadding(U.dpToPx(8f), 0, U.dpToPx(4f), 0)
-                            val iconParams = LinearLayout.LayoutParams(U.dpToPx(24f), U.dpToPx(24f))
+                            val iconParams = LinearLayout.LayoutParams(U.dpToPx(32f), U.dpToPx(32f))
                             deleteView.layoutParams = iconParams
                             deleteView.setOnClickListener {
                                 PersonUtil.saveFact(person, bondTag, null)
